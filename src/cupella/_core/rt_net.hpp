@@ -999,8 +999,14 @@ inline std::tuple<double, double, double> fit_error_core(const double* err_in, s
             total += wi;
             we_sum += wi * e[i];
         }
-        const double before = spread;
-        total = std::max(1e-300, total);
+        const double prev_centre = centre;
+        const double prev_spread = spread;
+        const double prev_chance = chance;
+        if (!(total > 1e-300)) {
+            spread = std::max(spread, 1e-3 * window);
+            chance = 1.0 - 1e-6;
+            break;
+        }
         centre = we_sum / total;
         double var_sum = 0.0;
         for (size_t i = 0; i < n; ++i) {
@@ -1009,7 +1015,9 @@ inline std::tuple<double, double, double> fit_error_core(const double* err_in, s
         }
         spread = std::max(std::sqrt(var_sum / total), 1e-3 * window);
         chance = std::clamp(1.0 - total / static_cast<double>(n), 1e-6, 1.0 - 1e-6);
-        if (std::abs(spread - before) <= 1e-6 * spread) break;
+        if (std::abs(spread - prev_spread) <= 1e-6 * spread
+            && std::abs(centre - prev_centre) <= 1e-6 * spread
+            && std::abs(chance - prev_chance) <= 1e-6) break;
     }
     return {centre, spread, chance};
 }

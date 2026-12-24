@@ -85,11 +85,31 @@ struct Worse {
 // Proteins for which `taken` is set take no part.
 inline void cover(const PeptideProteinMap& map, const std::vector<int32_t>& peptides, const std::vector<uint8_t>& taken, bool weight_needed, ProteinGroups& out) {
     if (peptides.empty()) return;
-    const Lists peptides_of(map.n_proteins, [&](const auto& emit) {
+    Lists peptides_of(map.n_proteins, [&](const auto& emit) {
         for (int32_t p : peptides)
             for (int64_t q = map.offset[p]; q < map.offset[p + 1]; ++q)
                 if (taken[static_cast<size_t>(map.protein[q])] == 0) emit(map.protein[q], p);
     });
+    // `peptides` ascends, so duplicate (peptide, protein) links are consecutive per protein; collapse them once so
+    // indistinguishable proteins merge and set-cover weights never double-count or retain phantom residuals.
+    {
+        int64_t write = 0;
+        for (int32_t r = 0; r < map.n_proteins; ++r) {
+            const int64_t a = peptides_of.offset[static_cast<size_t>(r)];
+            const int64_t b = peptides_of.offset[static_cast<size_t>(r) + 1];
+            peptides_of.offset[static_cast<size_t>(r)] = write;
+            int32_t prev = -1;
+            for (int64_t k = a; k < b; ++k) {
+                const int32_t v = peptides_of.value[static_cast<size_t>(k)];
+                if (k == a || v != prev) {
+                    peptides_of.value[static_cast<size_t>(write++)] = v;
+                    prev = v;
+                }
+            }
+        }
+        peptides_of.offset[static_cast<size_t>(map.n_proteins)] = write;
+        peptides_of.value.resize(static_cast<size_t>(write));
+    }
 
     // Sets of indistinguishable proteins.
     std::unordered_multimap<uint64_t, int32_t> known;

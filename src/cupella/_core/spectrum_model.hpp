@@ -239,12 +239,18 @@ struct Peaks {
     inline float strongest(double theoretical_mz, const FragmentTolerance& tol) const noexcept {
         const double at = tol.centre(theoretical_mz), w = tol.half_width(at);
         float best = 0.0f;
-        for (int64_t p = std::lower_bound(mz, mz + n, at - w) - mz; p < n && mz[p] <= at + w; ++p) best = std::max(best, intensity[p]);
+        for (int64_t p = std::lower_bound(mz, mz + n, at - w) - mz; p < n && mz[p] <= at + w; ++p) {
+            const float v = intensity[p];
+            if (std::isfinite(v) && v > best) best = v;
+        }
         return best;
     }
     inline double current() const noexcept {
         double s = 0.0;
-        for (int64_t p = 0; p < n; ++p) s += static_cast<double>(intensity[p]);
+        for (int64_t p = 0; p < n; ++p) {
+            const float v = intensity[p];
+            if (std::isfinite(v) && v > 0.0f) s += static_cast<double>(v);
+        }
         return s;
     }
 };

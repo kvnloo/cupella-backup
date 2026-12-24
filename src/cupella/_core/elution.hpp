@@ -88,7 +88,10 @@ inline ElutionSpectra elution_spectra(const SpectraRun& run, const MatchBatch& b
                 for (size_t f = 0; f < n; ++f) {
                     const double at = tol.centre(mz[f]), half = tol.half_width(at);
                     float best = 0.0f;
-                    for (const double* q = std::lower_bound(first, last, at - half); q != last && *q <= at + half; ++q) best = std::max(best, run.intensity[static_cast<size_t>(q - run.mz.data())]);
+                    for (const double* q = std::lower_bound(first, last, at - half); q != last && *q <= at + half; ++q) {
+                        const float v = run.intensity[static_cast<size_t>(q - run.mz.data())];
+                        if (std::isfinite(v) && v > best) best = v;
+                    }
                     y[f * w + t] = static_cast<double>(best);
                 }
             }
