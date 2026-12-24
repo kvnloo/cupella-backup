@@ -297,7 +297,9 @@ struct Tile {
                     if (losses && phosphates > phospho) add(total - prefix - masses.phosphoric, kOther);
                 }
             }
-            add(fixed(db.aa_table[static_cast<unsigned char>(seq[n - 1])] + masses.last_residue), kOther);
+            uint32_t y1 = fixed(db.aa_table[static_cast<unsigned char>(seq[n - 1])] + masses.last_residue);
+            for (int m = 0; m < n_mods; ++m) if (f.mod_pos[m] == n - 1) y1 += masses.modification[f.mod_type[m]];
+            add(y1, kOther);
             mz_.resize(static_cast<size_t>(at - mz_.data()));
             of_.resize(mz_.size());
         }
@@ -365,22 +367,38 @@ private:
 // Turns the peaks of a spectrum into disjoint ranges: where two peaks compete for an ion, the stronger one has it.
 inline void rough_peaks(const CleanPeaks& c, const SearchSettings& set, std::vector<Peak>& out, Spectrum& spectrum) {
     const int n = static_cast<int>(c.mz.size());
-    const double unshift = 1.0 / (1.0 + set.fragment.shift_ppm * 1e-6), tightest = 1.0 / kFixed;
+    const double unshift = 1.0 / (1.0 + set.fragment.shift_ppm * 1e-6);
     const auto left = [&](int i) { const double m = c.mz[static_cast<size_t>(i)]; return m - set.fragment.half_width(m); };
     const auto right = [&](int i) { const double m = c.mz[static_cast<size_t>(i)]; return m + set.fragment.half_width(m); };
     const auto stronger = [&](int i, int j) { const float a = c.intensity[static_cast<size_t>(i)], b = c.intensity[static_cast<size_t>(j)]; return a != b ? a > b : i < j; };
+    const auto to_q = [&](double obs_mz) noexcept -> int64_t {
+        const double v = (obs_mz - set.fragment.shift_da) * unshift;
+        if (!(v > -1e9 && v < 1e9)) return v >= 0.0 ? (INT64_C(1) << 50) : -(INT64_C(1) << 50);
+        return static_cast<int64_t>(std::floor(v * kFixed + 0.5));
+    };
+    std::vector<int64_t> qlo(static_cast<size_t>(n)), qhi(static_cast<size_t>(n));
+    for (int i = 0; i < n; ++i) {
+        qlo[static_cast<size_t>(i)] = to_q(left(i));
+        qhi[static_cast<size_t>(i)] = to_q(right(i));
+    }
+    const int64_t q_min = static_cast<int64_t>(kFixed);          // > 1.0 Da in unshifted coords
+    const int64_t q_max = static_cast<int64_t>(8000.0 * kFixed); // < 8000.0 Da (prevents uint32 wrap at z >= 2)
     const size_t before = out.size();
     for (int i = 0; i < n; ++i) {
-        double lo = left(i), hi = right(i);
-        for (int j = i - 1; j >= 0 && right(j) > left(i); --j) if (stronger(j, i)) lo = std::max(lo, right(j) + tightest);
-        for (int j = i + 1; j < n && left(j) < right(i); ++j) if (stronger(j, i)) hi = std::min(hi, left(j) - tightest);
         const double m = c.mz[static_cast<size_t>(i)], half = set.fragment.half_width(m);
-        if (!std::isfinite(m) || !(half > 0.0) || !(hi > lo) || !(lo - set.fragment.shift_da > 1.0)) continue;
-        if (!((hi - set.fragment.shift_da) * unshift < 8000.0)) continue;  // prevent uint32 fixed-point wraparound at z>=2
+        if (!std::isfinite(m) || !(half > 0.0)) continue;
+        // Clip directly in quantized unshifted fixed-point units so surviving intervals are strictly disjoint even under shift_ppm > 0.
+        int64_t lo = qlo[static_cast<size_t>(i)], hi = qhi[static_cast<size_t>(i)];
+        for (int j = i - 1; j >= 0 && qhi[static_cast<size_t>(j)] >= qlo[static_cast<size_t>(i)]; --j)
+            if (stronger(j, i)) lo = std::max(lo, qhi[static_cast<size_t>(j)] + 1);
+        for (int j = i + 1; j < n && qlo[static_cast<size_t>(j)] <= qhi[static_cast<size_t>(i)]; ++j)
+            if (stronger(j, i)) hi = std::min(hi, qlo[static_cast<size_t>(j)] - 1);
+        const int64_t qm = to_q(m);
+        if (hi < lo || !(lo > q_min) || !(hi < q_max) || !(qm > 0) || !(qm < q_max)) continue;
         Peak p;
-        p.lo = fixed((lo - set.fragment.shift_da) * unshift);
-        p.hi = fixed((hi - set.fragment.shift_da) * unshift);
-        p.centre = fixed((m - set.fragment.shift_da) * unshift);
+        p.lo = static_cast<uint32_t>(lo);
+        p.hi = static_cast<uint32_t>(hi);
+        p.centre = static_cast<uint32_t>(qm);
         p.signal = static_cast<uint16_t>(static_cast<double>(c.relative[static_cast<size_t>(i)]) * kSignal + 0.5);
         if (c.kept[static_cast<size_t>(i)] != 0) {
             const double v = static_cast<double>(c.intensity[static_cast<size_t>(i)]);

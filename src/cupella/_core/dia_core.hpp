@@ -3472,7 +3472,7 @@ inline std::vector<double> compete_dia_fragments_cpp(
             double tot_amp = 0.0, un_amp = 0.0;
             double tot_cos = 0.0, un_cos = 0.0;
             for (int k = 0; k < nf; ++k) {
-                if (fa_row[k] <= static_cast<FArea>(0)) continue;
+                if (!(fa_row[k] > static_cast<FArea>(0)) || !std::isfinite(fa_row[k])) continue;
                 const double fm = fmz_lib[fo + k];
                 if (fm <= 0.0 || !(fm * MZ_BUCKET_SCALE <= MAX_BUCKET_KEY)) continue;
                 const double a_k = static_cast<double>(fa_row[k]);

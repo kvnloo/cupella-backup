@@ -119,7 +119,7 @@ def _rough(c: dict, s: Settings, seq: str, delta: np.ndarray, mass: float, targe
         ions += [(total - prefix[k] + WATER - H3PO4 + PROTON, "", 1.0) for k in range(0, n - 2) if phospho[-1] > phospho[k]]
     if z >= 3:
         ions += [((prefix[k] + 2 * PROTON) / 2, "b", 0.75) for k in range(1, n - 1)] + [((total - prefix[k] + WATER + 2 * PROTON) / 2, "y", 0.75) for k in range(0, n - 2)]
-    ions.append((MASS[seq[-1]] + (CARBAM if seq[-1] == "C" else 0.0) + WATER + PROTON, "", 1.0))
+    ions.append((MASS[seq[-1]] + (CARBAM if seq[-1] == "C" else 0.0) + delta[-1] + WATER + PROTON, "", 1.0))
     chance = lambda w, half: min(max(-expm1(-min(2 * half * c["density"][w], 50.0)), 1e-9), 0.999999)
     evidence = signal = current = 0.0
     hits = {"b": 0, "y": 0}
@@ -181,7 +181,7 @@ def _full(c: dict, s: Settings, seq: str, delta: np.ndarray, mass: float, pmz: f
             if s.include_phospho_nl and f == 1 and phospho[-1] > phospho[before]:
                 y.append((total - prefix[before] + WATER - H3PO4 + PROTON, "", 1))
         series += [b, y]
-    series.append([(MASS[seq[-1]] + (CARBAM if seq[-1] == "C" else 0.0) + WATER + PROTON, "", 1)])
+    series.append([(MASS[seq[-1]] + (CARBAM if seq[-1] == "C" else 0.0) + delta[-1] + WATER + PROTON, "", 1)])
     mz, v, rel, kept, root = c["mz"], c["v"], c["relative"], c["kept"], c["root"]
     cell = np.minimum(mz.astype(int), 4095)
     low, high = int(max(0.0, mz[0] - 2)), int(mz[-1] + 2)

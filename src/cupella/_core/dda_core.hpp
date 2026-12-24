@@ -642,7 +642,7 @@ private:
                 if (set_.phospho_losses && z == 1 && phospho > phospho_[before]) visit(y - MASS_H3PO4 + MASS_PROTON, Ion::other, 1);
             }
         }
-        visit(db_.aa_table[static_cast<unsigned char>(seq[n - 1])] + db_.static_cterm_mass + MASS_H2O + MASS_PROTON, Ion::other, 1);
+        visit((total_ - prefix_[n - 2]) + MASS_H2O + MASS_PROTON, Ion::other, 1);
     }
 
     inline void count(double mz, Ion ion, int charge, Tally& t) const noexcept {
@@ -666,7 +666,7 @@ private:
             const double rate = window * peaks_.density[b];
             if (rate > 1e-8 && rate < 0.02 && at * ppm_ >= set_.fragment.da && at >= 10.0 && at < 4096.0) {
                 const double chance = rate * (1.0 - rate * (0.5 - rate * 0.16666666666666666));
-                surprise = log_rate_[b] - quick_log_mz(at) + rate * (0.5 + rate * 0.041666666666666664);
+                surprise = log_rate_[b] - quick_log_mz(at) + rate * (0.5 - rate * 0.041666666666666664);
                 penalty = surprise * chance * peaks_.mean_weight[b];
             } else {
                 const double chance = peaks_.chance(static_cast<int>(b), half);
