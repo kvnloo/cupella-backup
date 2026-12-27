@@ -33,15 +33,15 @@ def test_empty_pep_cols_and_design_complex_datetime_rejection() -> None:
             engine._normalize_design(bad)
 
 
-def test_tail_align_small_decoy_run_uses_survival_scale_and_lib_m_guard(tmp_path) -> None:
+def test_a_run_too_small_to_learn_from_outranks_no_other_and_lib_m_guard(tmp_path) -> None:
     import cupella
     from cupella.library import SpectralLibrary
     sc = np.concatenate([np.linspace(100.0, 200.0, 20), np.linspace(-2.0, 5.0, 120)])
     ist = np.concatenate([np.arange(20) % 2 == 0, np.arange(120) % 2 == 0])
     pid = np.arange(140, dtype=np.int32)
     ridx = np.concatenate([np.zeros(20, dtype=np.int32), np.ones(120, dtype=np.int32)])
-    al = engine._tail_align_multirun_scores(sc, ist, pid, ridx, 2)
-    assert np.all(np.isfinite(al)) and float(np.min(al)) >= 0.0 and float(np.max(al[:20])) < 10.0
+    al = np.concatenate([engine._odds_without_a_law(sc[ridx == r], ist[ridx == r], pid[ridx == r]) for r in range(2)])
+    assert np.all(np.isfinite(al)) and float(np.max(al)) < 10.0
 
     mgf = tmp_path / "d.mzML"; mgf.write_text("<mzML/>")
     bad_lib = SpectralLibrary.__new__(SpectralLibrary)
@@ -57,9 +57,8 @@ def test_duplicate_tmt_kit_rejected() -> None:
         engine._parse_modifications_ext(["TMT16", "TMTpro"])
 
 
-def test_sparse_decoy_survival_pooling_leave_one_out_null_calibrated() -> None:
-    """With 200 pure-null runs each having <30 decoys, leave-one-out survival pooling must
-    remain exchangeable (zero decoy self-counting -> 0 false 1% calls)."""
+def test_many_runs_without_a_law_are_calibrated() -> None:
+    """200 blank runs of a few peaks each: no pair is measured by its own decoys, so targets and decoys stay exchangeable and nothing is called."""
     rng = np.random.default_rng(123)
     n_runs = 200
     n_pairs_per_run = 4
@@ -75,7 +74,7 @@ def test_sparse_decoy_survival_pooling_leave_one_out_null_calibrated() -> None:
     tgt = np.asarray(tgt_l, dtype=bool)
     pids = np.asarray(pid_l, dtype=np.int64)
     rids = np.asarray(rid_l, dtype=np.int32)
-    pooled = engine._tail_align_multirun_scores(sc, tgt, pids, rids, n_runs)
+    pooled = np.concatenate([engine._odds_without_a_law(sc[rids == r], tgt[rids == r], pids[rids == r]) for r in range(n_runs)])
     assert np.all(np.isfinite(pooled))
     q_fast, _ = engine._fast_collapse_and_fdr(pooled, tgt, pids, np.arange(sc.size, dtype=np.int64), 3, sc.size, pid)
     assert int((tgt & (q_fast <= 0.01)).sum()) == 0

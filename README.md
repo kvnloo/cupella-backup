@@ -1,19 +1,19 @@
 # CUPELLA
 
-**Zero-tuning-knob proteomics search engine for DDA, DIA, library-free DIA, PTM localization, TMT quantification, and native 4D timsTOF PASEF.**
+**Zero-tuning, CPU-native proteomics search and quantification for DDA, DIA, library-free DIA, PTM localization, TMT, and 4D timsTOF.**
 
-CUPELLA replaces ad-hoc tolerance flags, manual feature engineering, and fragile multi-tool scripts with one self-calibrating C++20/Python engine. Every mass tolerance, retention-time model, ion-mobility window, decoy competition, and protein-group FDR step adapts directly to each run, with zero dataset-specific tuning.
+CUPELLA replaces dataset-specific heuristics with one unified statistical engine built in C++20 and Python. Every mass tolerance, retention-time model, ion-mobility window, fragment competition threshold, protein prior, and cross-run transfer probability is learned directly from the data under strict out-of-fold Multi-Knockoff+ (`m = 3`) error control.
 
-![CUPELLA Identification & Calibration Benchmarks](figures/fig1_identification_calibration.png)
+![CUPELLA 0.14.0 Plate 1: Multi-Run Completeness, Shared-Protein Ratios, Error Control, and Single-Run Parity](figures/fig1_identification_calibration.png)
 
-![CUPELLA Quantification, Scaling & Null Controls](figures/fig2_quantification_blind.png)
+![CUPELLA 0.14.0 Plate 2: Wall Time, Peak Memory, Cohort Scaling, Null Controls, and 5-Seed Repeatability](figures/fig2_quantification_blind.png)
 
-## What Is New in 0.13.0
+## What Is New in 0.14.0
 
-- **1.14x to 5.04x faster and 3.9% to 72.4% lower peak RAM across all 13 paired DIA workloads:** An inverted m/z peak index (`MzInvertedIndex`), a strictly fold-isolated 3-look `Promise` gate, and per-run pre-pruning fragment competition cut 4-run Exploris HYE runtime from 1244.0 s to 494.4 s (2.52x faster) and peak RAM from 22.5 GiB to 6.2 GiB (-72.4%) while tightening both precursor eFDP (0.214% -> 0.210%) and protein-group eFDP (1.97% -> 1.54%).
-- **10.1x to 23.3x smaller multi-run cohort memory slope:** Streaming DIA runs one at a time cuts peak RAM growth from 549.4 to 23.6 MiB/run on *E. coli* (1 to 8 symlinked copies of one recording) and from 2842.6 to 281.5 MiB/run on HeLa (1 to 4 symlinked copies of one recording), and slashes library-free HeLa and Mouse peak RAM by 53.7% (27.5 -> 12.7 GiB) and 56.5% (28.1 -> 12.2 GiB). Across 6 distinct library-free Astral recordings, peak RAM grows ~910 MiB/run (16.4 -> 20.9 GiB).
-- **Native 300-window Orbitrap Astral DIA auto-detection:** Cycle-periodicity and m/z coverage detection automatically identifies 300-window Astral DIA (147,566 global 1% precursors, 119,237 in >=3/6 runs, 78,985 in all 6/6 runs, 12,108 protein groups, 0.7294 mean pairwise replicate Jaccard across all 15 run pairs including 9 cross-mixture pairs, 20.9 GiB peak RAM across 6 runs, and 0 / 0 false calls when shifting all 293,271 isolation windows by +10 Th).
-- **Hardened multi-run sparse/blank guard & exact permutation-invariant weighted HGB:** Unified leave-one-pair-out survival pooling retains 99.58% of global calls (100.00% per-run) when co-searched with 5 blank slots (2 distinct real blank Orbitrap runs entered 5 times) with 0 blank calls and 0 quantified blank cells; collapsed tie-block weighted quantiles and full-column content-hash subsampling keep exact 0-diff invariance on a 3.37M-row shuffled DIA library.
+- **+14.9% to +39.2% more 100%-complete DIA precursors:** A pair-symmetric, leave-one-run-out empirical-Bayes precursor prior (`RunsPrior`), monotone top-8 RT alignment, and fragment-share shrinkage boost 100%-complete precursors across Exploris 4-run (+34.6%), Orbitrap AIF 6-run (+39.2%), Orbitrap Astral 6-run (+36.4%), and 4D timsTOF dia-PASEF (+14.9%) and raise 100%-complete proteins by +5.6% to +26.9%, tightening Human shared-protein IQR in all 5 HYE cohorts (-3% to -59%).
+- **+35.5% to +38.3% more 100%-complete DDA precursors & -24.2% to -59.5% tighter shared-protein IQRs:** Peak-climbing `M..M+3` MS1 apex quantification and shifted-nucleon (`+11, -7, +19`) cross-run transfer lift apples-to-apples 100%-complete DDA precursors by +35.5% on QE 6-run (40,860 to 55,364) and +38.3% on Astral 6-run (33,572 to 46,423), tightening shared-protein MaxLFQ IQRs across all 3 species (-24.2% to -59.5%) while cutting peak RAM by -17.2% (QE) and -25.5% (Astral).
+- **Lower cohort & single-run peak memory:** 12-run HeLa DIA peak RAM drops 39.4% (12.15 to 7.36 GiB) with a 7–17x smaller marginal RAM slope beyond 4 runs (4->12: 516.6 to 30.0 MiB/run [17.2x here, 6.8x–12.2x in earlier sessions]; 1->4 is 1.2x). Cohort RAM is lower across 5 of 6 cohorts (-4.0% to -25.5%, timsTOF +0.1% here, -1.6% to +1.1% across earlier sessions), and single-run DIA peak RAM ranges from +0.9% (phospho plain library) to -20.2% (SWATH library; E. coli -6.6% with a library and -2.1% without).
+- **Exact null control across all 4 clean null classes:** 11x depth ramp, 13.19M-row shuffled human DIA library, thread invariance (1t vs 8t), disjoint wrong-species searches (DDA, DIA, timsTOF), +10 Th shifted-window Astral (293,271 windows), and 3-size structureless noise all return 0 false discoveries at 1% FDR.
 
 ## Quick Start
 
@@ -24,66 +24,77 @@ pip install cupella
 ```python
 import cupella
 
-# Library-based DIA, library-free DIA (FASTA only), DDA, TMT, PTM, or Bruker .d timsTOF
-res = cupella.search("sample.mzML", library="spectral_library.tsv")
-res_free = cupella.search(["run1.mzML", "run2.mzML"], fasta="proteome.fasta")
-res_tims = cupella.search("hela_diaPASEF.d", library="tims_lib.tsv")
+# Library-free DIA or DDA (acquisition mode auto-detected, including 300-window Astral)
+res = cupella.search(["run1.mzML", "run2.mzML"], fasta="proteome.fasta", threads=8)
+
+# Library-based DIA (including Bruker timsTOF .d folders)
+lib = cupella.load_tsv_library("library.tsv", n_threads=8)
+res = cupella.search(["run1.d", "run2.d"], library=lib, threads=8)
+
+print(res.psms.head())
+print(res.protein_matrix.head())
 ```
 
-## Paired Benchmarks (0.12.0 vs 0.13.0)
+## Multi-Run Completeness, Quantification & Memory (0.13.0 -> 0.14.0)
 
-All paired numbers below were measured in fresh subprocesses on Google Cloud `c3d-standard-60` and `c3d-standard-16` machines (16 vCPUs, 8 OpenMP threads, hard cgroup memory limit; every before/after pair ran on the same machine type).
+All paired runs executed in fresh isolated subprocesses on Google Cloud Spot `c3d-standard-60` (60 vCPU, 64 GiB cap) and `c3d-highmem-16` (16 vCPU, 64 GiB / 96 GiB cap) VMs (8 threads per run), compiled with exact `setup.py` flags (`-ffp-contract=off`, no `-march=native`), with all inputs pre-staged to local NVMe and execution order alternated across tasks. AIF, Astral, QE DDA, and Astral DDA cohorts each use 6 distinct recordings; Mean Jaccard averages all pairs (including cross-mixture pairs). DDA completeness uses the exact same precursor key `(sequence, charge, mods)` on both versions (MS2-only counts match identically: 40,860 QE, 33,572 Astral).
 
-### Open DIA Benchmarks (Library & Library-Free)
+| Multi-Run Cohort | Complete Precursors (100% Runs) | Mean Jaccard (All Pairs) | Complete Proteins (100% Runs) | Shared Human IQR (log2) | Peak RAM (MiB) | Wall Time (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| Exploris 4-run HYE (DIA lib) | 39,689 -> 53,419 | 0.7528 -> 0.8891 | 5,066 -> 6,220 | 0.1985 -> 0.1815 | 6200.5 -> 5951.8 | 515.6 -> 530.0 |
+| Orbitrap AIF 6-run HYE (DIA free) | 52,207 -> 72,652 | 0.7000 -> 0.8235 | 6,388 -> 8,105 | 0.1193 -> 0.1155 | 14893.8 -> 12867.7 | 1836.7 -> 1963.5 |
+| Orbitrap Astral 6-run HYE (DIA free) | 78,969 -> 107,737 | 0.7618 -> 0.8940 | 7,459 -> 9,428 | 0.1361 -> 0.1287 | 21093.5 -> 18388.0 | 2165.1 -> 2340.7 |
+| timsTOF 4-run dia-PASEF (DIA lib) | 57,003 -> 65,470 | 0.8638 -> 0.9498 | 6,311 -> 6,667 | n/a | 11160.1 -> 11167.5 | 451.6 -> 573.6 |
+| Orbitrap QE 6-run HYE (DDA) | 40,860 -> 55,364 | 0.6465 -> 0.7421 | 5,548 -> 6,253 | 0.4047 -> 0.1638 | 7262.3 -> 6014.5 | 345.0 -> 440.4 |
+| Orbitrap Astral 6-run HYE (DDA) | 33,572 -> 46,423 | 0.6672 -> 0.7766 | 4,226 -> 4,579 | 0.2124 -> 0.1609 | 10936.7 -> 8149.2 | 574.4 -> 603.7 |
 
-| Dataset | Mode | Precursors 1% (0.12.0 -> 0.13.0) | Prec eFDP % | Protein Groups (0.12.0 -> 0.13.0) | PG eFDP % | Wall s (0.12.0 -> 0.13.0) | Peak RAM MiB (0.12.0 -> 0.13.0) |
-|---|---|---:|---:|---:|---:|---:|---:|
-| SWATH Kidney (lib) | Library DIA | 20,834 -> 21,962 | 0.125 -> 0.209 | 2,593 -> 2,599 | 0.921 -> 0.919 | 545.72 -> 207.36 | 14354.0 -> 7362.7 |
-| HeLa 2h (lib) | Library DIA | 71,370 -> 74,231 | 0.123 -> 0.180 | 6,618 -> 6,607 | 2.742 -> 2.452 | 342.35 -> 148.04 | 13382.0 -> 6418.8 |
-| Mouse Cortex (lib) | Library DIA | 76,513 -> 79,306 | 0.125 -> 0.159 | 7,039 -> 7,090 | 1.997 -> 1.817 | 307.12 -> 171.86 | 12881.1 -> 6406.7 |
-| E. coli AIF (lib) | Library DIA | 11,001 -> 11,102 | 0.598 -> 0.628 | 1,582 -> 1,561 | 5.052 -> 4.141 | 46.05 -> 30.52 | 3144.6 -> 2774.6 |
-| Exploris HYE 4-run | Multi-run DIA | 65,363 -> 65,662 | 0.214 -> 0.210 | 8,126 -> 8,120 | 1.974 -> 1.540 | 1243.96 -> 494.43 | 23086.8 -> 6366.2 |
-| Null-MBR 3-run | Multi-run DIA | 88,188 -> 91,473 | 0.154 -> 0.210 | 9,083 -> 9,116 | 2.372 -> 2.299 | 1025.03 -> 419.80 | 21103.5 -> 7436.9 |
-| DIAphos Phospho | Phospho DIA | 4,477 -> 4,358 | 0.855 -> 1.054 | 1,150 -> 1,116 | 1.995 -> 2.055 | 82.09 -> 27.45 | 6766.0 -> 2696.5 |
-| DIAphos Plain Lib | Library DIA | 642 -> 677 | 0.000 -> 0.295 | 232 -> 219 | 1.709 -> 0.909 | 619.52 -> 122.98 | 10454.7 -> 7754.3 |
-| timsTOF 4-run PASEF | 4D dia-PASEF | 74,664 -> 75,233 | — | 7,159 -> 7,166 | — | 592.51 -> 449.98 | 11572.9 -> 11124.1 |
-| HeLa 2h (free) | Library-Free | 100,417 -> 101,209 | 0.024 -> 0.022 | 6,510 -> 6,499 | 1.524 -> 1.648 | 876.46 -> 521.62 | 28164.3 -> 13042.0 |
-| Mouse Cortex (free) | Library-Free | 107,278 -> 109,489 | 0.017 -> 0.020 | 6,953 -> 6,998 | 1.315 -> 1.052 | 1028.19 -> 664.51 | 28780.2 -> 12531.7 |
-| SWATH Kidney (free) | Library-Free | 25,462 -> 27,056 | 0.024 -> 0.022 | 2,564 -> 2,612 | 0.544 -> 0.687 | 1476.32 -> 1149.49 | 24103.6 -> 13566.3 |
-| E. coli AIF (free) | Library-Free | 13,070 -> 13,099 | 0.488 -> 0.457 | 1,568 -> 1,556 | 4.122 -> 3.659 | 111.70 -> 98.13 | 6163.7 -> 4315.8 |
+## Single-Run DIA & DDA Benchmarks (0.13.0 -> 0.14.0)
 
-### Cohort Memory Scaling, Astral 300-Window DIA & DDA Parity
+All 13 single-run searches keep identical protein groups and accept counts move by at most 1 (phospho plain library 677 -> 676).
 
-| Benchmark | Metric | 0.12.0 | 0.13.0 | Change |
-|---|---|---:|---:|---:|
-| E. coli Cohort (1 -> 8 runs) | Peak RAM slope (MiB/run) | 549.42 | 23.60 | 23.3x smaller |
-| HeLa Cohort (1 -> 4 runs) | Peak RAM slope (MiB/run) | 2842.61 | 281.51 | 10.1x smaller |
-| Astral 1-run Library-Free | 1% Protein Groups | 5,501 | 10,534 | +91.5% (DDA -> auto-DIA) |
-| Astral 6-run Library-Free | Global 1% Precursors / PGs | — | 147,566 / 12,108 | 0.7294 Jaccard, 20.9 GiB |
-| Cross-run Library Reuse | Beta run wall s | 301.00 | 129.01 | 2.33x faster (2.94x vs Alpha build) |
-| DDA Yeast 2 fmol | 1% PSMs / Wall s | 12,668 / 10.54 | 12,668 / 8.91 | 1.18x faster |
-| DDA Orbitrap E. coli | 1% PSMs / PG eFDP % | 46,063 / 4.18 | 46,110 / 3.91 | -0.26 pp PG eFDP |
-| DDA TripleTOF Human | 1% PSMs / PG eFDP % | 37,626 / 2.04 | 37,673 / 1.93 | -0.11 pp PG eFDP |
+| Benchmark | 1% Precursors / PSMs | 1% eFDP (%) | 1% Protein Groups | PG eFDP (%) | Peak RAM (MiB) | Wall Time (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| HeLa 2h (DIA lib) | 74,231 -> 74,231 | 0.180 -> 0.180 | 6,607 -> 6,607 | 2.452 -> 2.452 | 6340.8 -> 5661.0 | 149.1 -> 160.1 |
+| Mouse cortex (DIA lib) | 79,306 -> 79,306 | 0.159 -> 0.159 | 7,090 -> 7,090 | 1.817 -> 1.817 | 6337.5 -> 5424.8 | 172.5 -> 178.1 |
+| SWATH kidney (DIA lib) | 21,962 -> 21,962 | 0.209 -> 0.209 | 2,599 -> 2,599 | 0.919 -> 0.919 | 7366.6 -> 5876.0 | 211.3 -> 211.2 |
+| E. coli 6-frag (DIA lib) | 11,102 -> 11,102 | 0.488 -> 0.488 | 1,561 -> 1,561 | 4.141 -> 4.141 | 3584.8 -> 3348.1 | 30.6 -> 30.7 |
+| HeLa 2h (DIA free) | 101,209 -> 101,209 | 0.022 -> 0.022 | 6,499 -> 6,499 | 1.648 -> 1.648 | 13040.4 -> 12426.4 | 533.2 -> 525.8 |
+| Mouse cortex (DIA free) | 109,489 -> 109,489 | 0.020 -> 0.020 | 6,998 -> 6,998 | 1.052 -> 1.052 | 12523.0 -> 11611.0 | 662.5 -> 666.9 |
+| SWATH kidney (DIA free) | 27,056 -> 27,056 | 0.022 -> 0.022 | 2,612 -> 2,612 | 0.687 -> 0.687 | 13653.5 -> 12080.7 | 1151.0 -> 1152.6 |
+| E. coli (DIA free) | 13,099 -> 13,099 | 0.457 -> 0.457 | 1,556 -> 1,556 | 3.659 -> 3.659 | 5140.6 -> 5033.5 | 98.0 -> 91.9 |
+| DIAphos 15-min (Phospho@STY) | 4,358 -> 4,358 | 1.054 -> 1.054 | 1,116 -> 1,116 | 2.055 -> 2.055 | 2688.2 -> 2661.9 | 28.1 -> 27.7 |
+| DIAphos plain library | 677 -> 676 | 0.295 -> 0.295 | 219 -> 219 | 0.909 -> 0.909 | 7852.4 -> 7924.1 | 123.8 -> 122.7 |
+| Yeast 2 fmol (DDA) | 12,668 -> 12,668 | 0.189 -> 0.189 | 1,822 -> 1,822 | 0.983 -> 0.983 | 1078.9 -> 1074.3 | 8.9 -> 9.3 |
+| Orbitrap E. coli (DDA) | 46,110 -> 46,110 | 0.338 -> 0.338 | 1,453 -> 1,453 | 3.914 -> 3.914 | 2000.9 -> 2022.3 | 17.8 -> 21.3 |
+| TripleTOF human (DDA) | 37,673 -> 37,673 | 0.318 -> 0.318 | 3,081 -> 3,081 | 1.929 -> 1.929 | 2867.2 -> 2901.4 | 48.4 -> 48.6 |
 
-### Calibration, Stability & Null Controls (5 / 5 Null Classes)
+## Calibration, Scaling & Null Controls (0.13.0 -> 0.14.0)
 
-- **All 4 clean null classes return 0 false calls:** 0 calls on 100x intensity-ramp DDA, 0 diff across a 3,370,464-row shuffled DIA library, 0 diff between 1 and 8 threads, 0 diff on shuffled DDA FASTA, 0/0 across 6 disjoint wrong-species DDA/DIA/timsTOF controls, 0/0 on +10 Th shifted-window Orbitrap Astral (293,271 shifted MS2 windows, 0.13.0 only), and 0/0/0 on structureless noise at n = 250, 1,000, and 4,000 spectra.
-- **Class 3 real 5-seed decoy stability (9.8%–21.1% DIA, 14.8% yeast DDA):** SWATH DIA 5-seed precursor SD was cut in half from 126.5 to 62.2 (mean 20743.6 -> 22026.8, any-flip 20.05% -> 21.08%); *E. coli* DIA 5-seed mean rose from 11058.6 to 11099.6 while SD moved 40.3 -> 46.1 (any-flip 8.74% -> 9.77%); yeast DDA 5-seed any-flip is unchanged at 14.83%.
-- **Present-protein planted-false-peptide calibration:** Using combined-entrapment scaling `(1 + 1/r) * planted_share`, *E. coli* (300 present hosts, 366,364 planted precursors, r = 1.81) improved at 1% FDR (74 -> 68 hits, 0.63% unscaled / 0.97% scaled; 2.65% unscaled / 4.12% scaled at 5% FDR; 2.64% / 10.58% inside the 300 hosts). On Human HeLa (500 present hosts, 518,091 planted precursors, r = 0.75), unscaled share is 0.20% (0.47% scaled) at 1% FDR and 0.72% (1.68% scaled) at 5% FDR (3.02% / 9.97% inside the 500 hosts).
+| Control / Stress Test | Key Metric (0.13.0 -> 0.14.0) | Result |
+|---|---:|---|
+| 12-run HeLa DIA memory scaling (symlinked copies) | 12441.5 -> 7533.9 MiB | 7–17x smaller slope beyond 4 runs (4->12: 30.0 MiB/run [17.2x here, 6.8x–12.2x in earlier sessions]; 1->4 is 1.2x) |
+| Cross-run saved-library reuse (Alpha -> Beta) | 125.3 -> 124.9 s | Like-for-like parity (2.85x faster than this session's 356 s Alpha build; 2.59x and 3.18x in earlier sessions) |
+| Sparse-blank cohort (1 real + 5 blanks from 2 files) | 99.63 -> 99.88% retention | 99.88% global (from 99.63%) & 99.88% per-run (from 100.00%); 0 blank calls & quant cells |
+| Null-MBR absent-species transfer (HYE + HeLa) | Yeast 0.542 -> 0.670% | E. coli 0.360 -> 0.471%, donor entrap 28.0 -> 51.6% |
+| Planted-false peptides on 300 present hosts (E. coli) | 0.917 -> 0.917% scaled @ 1% | 0.590% raw, 2.49% host subset (64/64 hits) |
+| Planted-false peptides on 500 present hosts (HeLa) | 0.428 -> 0.428% scaled @ 1% | 0.183% raw, 2.99% host subset (134/134 hits) |
+| 5-seed decoy stability (SWATH / E. coli / Yeast DDA) | SWATH SD 62.18 -> 62.18 | Flips: 21.1% SWATH, 9.8% E. coli, 14.8% Yeast DDA |
+| Clean null classes (depth, shuffle, wrong-species, noise) | 0 -> 0 false calls | 11x depth ramp, 13.19M-row shuffle, +10 Th Astral (293,271 windows) |
 
-## Honest Limitations
+## Limitations
 
-- **Zero tuning knobs, not zero constants:** CUPELLA exposes no per-dataset tuning knobs and retains 0 of its 9 original DIA/DDA constant cliffs (re-checking `ms2_tol` Student-t `df = 2, 4, 8` on 0.13.0 SWATH library gives -0.19% / 0% / -1.51%, within the 2% sensitivity bar though -1.51% lies outside the 5-seed range), while retaining one sparse-TMT data-sufficiency guard (`_ENOUGH = 50`) and fixed infrastructure constants audited openly in `C3_CONSTANT_AUDIT.md`.
-- **Empirical tradeoffs in 0.13.0:**
-  - *Present-protein planted peptides (HeLa):* Planted calls rose from 84 to 148 (0.12% -> 0.20% raw; 0.28% -> 0.47% scaled) at 1% FDR and from 300 to 598 (0.38% -> 0.72% raw; 0.89% -> 1.68% scaled) at 5% FDR (non-overlapping 95% CIs).
-  - *Multi-run Null-MBR (HYE + HeLa):* Precursor eFDP moved from 0.154% to 0.210% while PG eFDP improved (2.372% -> 2.299%), absent-species transfer moved from 0.491% to 0.542% (yeast) and 0.248% to 0.360% (*E. coli*), and transferred entrapment proteins moved from 5 to 7 while donor entrapment proteins rose from 15 to 25 (33.3% -> 28.0%).
-  - *DIAphos 15-min & Exploris MaxLFQ:* Early Promise-gate pruning moved DIAphos precursors by -2.7% (4,477 -> 4,358) and 1% FLR site eFDP from 0.52% to 1.53% (1 -> 3 entrapment hits, overlapping CIs) while increasing 1% FLR sites (1,464 -> 1,497), 5% FLR sites (2,040 -> 2,105 at 2.90% eFDP), and speeding up 2.99x; Exploris Human/Yeast MaxLFQ IQRs ticked 2%–4% (0.196->0.199, 0.410->0.425) while *E. coli* bias tightened, *E. coli* IQR held (0.353->0.354), and all three species gained quantified proteins.
-  - *1-run Astral DDA -> DIA cost:* Switching 1-run Astral from DDA fallback (0.12.0) to true 300-window DIA (0.13.0) raises runtime from 145 s to 373 s and peak RAM from 6.8 GiB to 16.4 GiB in exchange for +91.5% more protein groups.
-- **Protein-group eFDP range:** Across open entrapment benchmarks, 1% protein-group eFDP spans 0.69% to 4.14% (lowest on library-free SWATH and highest on single-run *E. coli* library DIA, down from 5.05% in 0.12.0).
+- **Experiment-wide DIA count & runtime trade:** Fixing the experiment-wide list strictly before the cross-run second look trades -0.8% to -2.5% fewer experiment-wide DIA protein groups and 2.8% to 27.7% longer multi-run wall time (up to +27.7% QE DDA, +27.0% timsTOF) for +14.9% to +39.2% more 100%-complete precursors and lower peak RAM across 5 of 6 cohorts.
+- **Yeast and E. coli fold-change scatter in DIA:** Quantifying +24% to +120% more low-abundance Yeast and E. coli proteins widens aggregate DIA log2 IQRs on those newly rescued proteins; even on shared proteins quantified in both versions, DIA shared Yeast widens +1.5% on Exploris (tightening on AIF -10% and Astral -7%) and DIA shared E. coli widens slightly across all 3 cohorts (AIF +0.008 [+3.8%], Exploris +0.007 [+1.9%], Astral +0.037 [+10.8%]). Human shared-protein IQR tightens in all 5 HYE cohorts (-3% to -59%), and both 6-run DDA cohorts tighten shared IQRs across all 3 species (-24.2% to -59.5%).
+- **Donor-entrapment transfer in Null-MBR & E. coli 5%-FDR hits:** Transfer of entrapment proteins seen in either donor run moved from 7/25 (28.0%) to 16/31 (51.6%) while absent Yeast/E. coli transfer remained below 0.7% / 0.5% and overall PG eFDP improved from 2.30% to 2.09%. On the E. coli 6-fragment library search, 5%-FDR false hits rose from 74 to 85 (0.94% to 1.08%).
+- **120-minute timsTOF SCP memory:** Lossless single-point fragment retention on dense 120-minute timsTOF SCP files (779M centroids) requires 68.15 GiB peak RAM and 2891 s library-free (103,383 precursors, 10,752 protein groups); low-input timsTOF (`pb_tims_low_B18`) uses 34.49 GiB (-2.91 GiB vs 0.13.0) at identical 5,160 precursors.
 
-## Documentation & License
+## Documentation
 
-- Detailed mathematical reference and exact code map: [`METHOD.md`](METHOD.md)
-- Complete numeric-constant sensitivity audit: [`C3_CONSTANT_AUDIT.md`](C3_CONSTANT_AUDIT.md)
-- Verified claims and release history: [`CLAIM.md`](CLAIM.md), [`CHANGELOG.md`](CHANGELOG.md)
-- Apache-2.0 License (`LICENSE`, `NOTICE`) — Copyright 2026 Alexander Tarashansky, OpenEvidence.
+- [Method & source map](METHOD.md)
+- [Claims & limitations](CLAIM.md)
+- [Constant audit](C3_CONSTANT_AUDIT.md)
+- [Changelog](CHANGELOG.md)
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

@@ -148,7 +148,7 @@ def test_direct_evidence_speaks_for_the_form_and_not_for_its_charge() -> None:
     keys = form_keys(pair, rank, pos, kind, np.array([2, 3, 2, 2], dtype=np.int32), 4)
     # The unmodified 2+ won at 24.5 min with score 11.5 and at 30 min with 7; a form outside the library won with -3.
     outside = form_keys(np.array([1]), np.array([1]), np.array([[-1, -1]], np.int8), np.array([[0, 0]], np.uint8), np.array([2]), 4)[0]
-    de = DirectEvidence(keys, np.array([keys[0], keys[0], outside]), np.array([24.5, 30.0, 10.0]), np.array([11.5, 7.0, -3.0]))
+    de = DirectEvidence(DirectEvidence.forms_of(keys), np.array([keys[0], keys[0], outside]), np.array([24.5, 30.0, 10.0]), np.array([11.5, 7.0, -3.0]))
     cols = de.columns(np.arange(4), np.full(4, 24.5), np.full(4, 0.5))
     np.testing.assert_allclose(cols[0], [11.5, np.log(2.0), 7.0], rtol=1e-6)
     np.testing.assert_array_equal(cols[1], cols[0])

@@ -627,7 +627,7 @@ inline void pack_dia_hit_row(
 
 // Looks at every candidate while its columns are computed, before it meets the others: after its spectrum (look 0), the traces of
 // its fragments (1), and the survey scans and further ions (2). Says each time whether the candidate is still worth the work, and
-// puts its own score in place of the first rough one.
+// updates a local running log-odds score without altering the label-free rank_score.
 struct CandidateGate {
     virtual ~CandidateGate() = default;
     virtual bool promising(const DiaPeakHit& h, int look, double& z) const noexcept = 0;
@@ -2891,7 +2891,7 @@ inline std::vector<PackedDiaHits> score_dia_all_strips_packed(
 #else
     if (nt <= 0) nt = 1;
 #endif
-    const bool par_strips = (static_cast<int>(order.size()) >= 2 * nt && nt > 1);
+    const bool par_strips = (ridx.run == nullptr && static_cast<int>(order.size()) >= 2 * nt && nt > 1);
     const int inner_nt = par_strips ? 1 : nt;
 #ifdef _OPENMP
     #pragma omp parallel for num_threads(nt) schedule(dynamic, 1) if(par_strips)
@@ -4788,15 +4788,12 @@ inline std::vector<double> interference_weighted_precursor_quant_batch_cpp(
 }
 
 
-inline std::vector<double> transition_maxlfq_batch_cpp(
-    const double* F_batch,     // (n_up, n_runs, n_frags), 0 = absent
-    const double* M1_batch,    // (n_up, n_runs) or nullptr, 0 = absent
-    const int64_t* pg_starts,  // (n_pg,)
-    const int64_t* pg_ends,    // (n_pg,)
-    int64_t n_pg,
-    int64_t n_runs,
-    int64_t n_frags,
-    int n_threads = 0
+// Amounts of protein groups in every run (log2, NaN without one) from what every precursor shows in every run in which it was called. Row by row: `run`, the
+// areas of its fragments and that of its survey peak, which counts where a fragment is seen; what is not finite and above 0 is absent. Rows of one precursor
+// follow each other (`first_row`, n_precursors + 1), and so do the precursors of a group (`first_precursor`, n_groups + 1).
+inline std::vector<double> transition_maxlfq(
+    const int32_t* run, const float* area, const float* survey, const int64_t* first_row, const int64_t* first_precursor,
+    int64_t n_pg, int64_t n_runs, int64_t n_frags, int n_threads = 0
 ) {
     const double qnan = std::numeric_limits<double>::quiet_NaN();
     std::vector<double> out(static_cast<size_t>(std::max<int64_t>(0, n_pg) * std::max<int64_t>(0, n_runs)), qnan);
@@ -4815,6 +4812,7 @@ inline std::vector<double> transition_maxlfq_batch_cpp(
     {
         const size_t nr = static_cast<size_t>(n_runs);
         const size_t nf = static_cast<size_t>(n_frags);
+        std::vector<double> F, M1;              // the precursors of one group by runs (and fragments), 0 = absent
         std::vector<double> T;
         std::vector<double> Ws;
         std::vector<uint8_t> obs;
@@ -4914,18 +4912,33 @@ inline std::vector<double> transition_maxlfq_batch_cpp(
 #endif
         for (int64_t g = 0; g < n_pg; ++g) {
             double* po = out.data() + static_cast<size_t>(g) * nr;
-            const int64_t s_i = pg_starts[g];
-            const int64_t e_i = pg_ends[g];
+            const int64_t s_i = first_precursor[g];
+            const int64_t e_i = first_precursor[g + 1];
             if (e_i <= s_i) continue;
             const size_t n_p = static_cast<size_t>(e_i - s_i);
-            const size_t max_t = n_p * (nf + (M1_batch != nullptr ? 1u : 0u));
+            F.assign(n_p * nr * nf, 0.0);
+            M1.assign(n_p * nr, 0.0);
+            for (int64_t p = s_i; p < e_i; ++p) {
+                for (int64_t q = first_row[p]; q < first_row[p + 1]; ++q) {
+                    const size_t at = static_cast<size_t>(p - s_i) * nr + static_cast<size_t>(run[q]);
+                    bool seen = false;
+                    for (size_t f = 0; f < nf; ++f) {
+                        const float v = area[static_cast<size_t>(q) * nf + f];
+                        if (!(std::isfinite(v) && v > 0.0f)) continue;
+                        F[at * nf + f] = static_cast<double>(v);
+                        seen = true;
+                    }
+                    if (seen && std::isfinite(survey[q]) && survey[q] > 0.0f) M1[at] = static_cast<double>(survey[q]);
+                }
+            }
+            const size_t max_t = n_p * (nf + 1u);
             T.clear(); Ws.clear(); obs.clear(); is_ms2.clear();
             T.reserve(max_t * nr); Ws.reserve(max_t * nr);
             obs.reserve(max_t * nr); is_ms2.reserve(max_t);
 
             std::fill(has_any.begin(), has_any.end(), uint8_t(0));
             for (int64_t p = s_i; p < e_i; ++p) {
-                const double* Fp = F_batch + static_cast<size_t>(p) * nr * nf;
+                const double* Fp = F.data() + static_cast<size_t>(p - s_i) * nr * nf;
                 // Compute per-(p, r) MS2 median and relative SNR weights
                 std::vector<double> rm_r(nr, 0.0);
                 for (size_t r = 0; r < nr; ++r) {
@@ -4970,8 +4983,8 @@ inline std::vector<double> transition_maxlfq_batch_cpp(
                         }
                     }
                 }
-                if (M1_batch != nullptr) {
-                    const double* M1p = M1_batch + static_cast<size_t>(p) * nr;
+                {
+                    const double* M1p = M1.data() + static_cast<size_t>(p - s_i) * nr;
                     bool any_m1 = false;
                     for (size_t r = 0; r < nr; ++r) {
                         if (std::isfinite(M1p[r]) && M1p[r] > 0.0) { any_m1 = true; break; }

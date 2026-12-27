@@ -10,7 +10,7 @@ import pytest
 import cupella
 from cupella import _cupella_ext as ext
 from cupella.calibration import detect_acquisition_mode
-from cupella.engine import _tail_align_multirun_scores
+from cupella.engine import _odds_without_a_law
 from cupella.evidence import Judge, learn_promise
 from cupella.fdr import infer_protein_groups, multi_knockoff_qvalues
 from test_per_run_q import _build_synthetic_library, _render_dia_run
@@ -21,16 +21,14 @@ def test_multirun_tail_align_continuity_and_sparse_blanks_no_wipeout() -> None:
     rng = np.random.default_rng(7)
     n_t = 150
     n_d_full = 1000
-    searched_full = 300_000
     # Run 0: full run with 150 strong targets (+10) and 1000 decoys (~N(0,1))
     sc_0 = np.concatenate([rng.normal(10.0, 0.5, n_t), rng.normal(0.0, 1.0, n_d_full)])
     it_0 = np.concatenate([np.ones(n_t, dtype=bool), np.zeros(n_d_full, dtype=bool)])
     pid_0 = np.concatenate([np.arange(n_t, dtype=np.int64), np.arange(n_d_full, dtype=np.int64)])
     r_0 = np.zeros(sc_0.size, dtype=np.int32)
 
-    # Runs 1..5: sparse noise runs with n_dec = 0, 1, 2, 10, 29 and equal searched = 300_000
+    # Runs 1..5: sparse noise runs with n_dec = 0, 1, 2, 10, 29
     scs, its, pids, runs = [sc_0], [it_0], [pid_0], [r_0]
-    ndecs = [searched_full]
     for ri, nd in enumerate([0, 1, 2, 10, 29], start=1):
         # Include 3 targets at 50, 5, 1 (with pair 0 owning the single decoy at -10 when nd==1)
         st = np.array([50.0, 5.0, 1.0], dtype=np.float64)
@@ -39,11 +37,8 @@ def test_multirun_tail_align_continuity_and_sparse_blanks_no_wipeout() -> None:
         its.append(np.concatenate([np.ones(3, dtype=bool), np.zeros(nd, dtype=bool)]))
         pids.append(np.concatenate([np.array([0, 1, 2], dtype=np.int64), np.arange(nd, dtype=np.int64)]))
         runs.append(np.full(3 + nd, ri, dtype=np.int32))
-        ndecs.append(searched_full)
 
-    aligned = _tail_align_multirun_scores(
-        np.concatenate(scs), np.concatenate(its), np.concatenate(pids), np.concatenate(runs), 6, np.array(ndecs, dtype=np.int64),
-    )
+    aligned = np.concatenate([_odds_without_a_law(*run) for run in zip(scs, its, pids)])
     run_arr = np.concatenate(runs)
     it_arr = np.concatenate(its)
     full_min_t = float(aligned[(run_arr == 0) & it_arr].min())

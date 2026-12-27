@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "0.13.0"
+__version__ = "0.14.0"
 
 from .engine import CupellaResult, export_own_library, search
 

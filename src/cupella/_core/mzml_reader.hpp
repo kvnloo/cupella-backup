@@ -123,6 +123,12 @@ inline void canonicalize_run_order(SpectraRun& run) {
         double pa = dbl_ord(run.precursor_mz[ua]), pb = dbl_ord(run.precursor_mz[ub]);
         if (pa != pb) return pa < pb ? -1 : 1;
         if (run.precursor_charge[ua] != run.precursor_charge[ub]) return run.precursor_charge[ua] < run.precursor_charge[ub] ? -1 : 1;
+        if (run.mobility_lo.size() == static_cast<size_t>(n)) {
+            float mla = flt_ord(run.mobility_lo[ua]), mlb = flt_ord(run.mobility_lo[ub]);
+            if (mla != mlb) return mla < mlb ? -1 : 1;
+            float mha = flt_ord(run.mobility_hi[ua]), mhb = flt_ord(run.mobility_hi[ub]);
+            if (mha != mhb) return mha < mhb ? -1 : 1;
+        }
         int64_t na = run.offsets[ua + 1] - run.offsets[ua];
         int64_t nb = run.offsets[ub + 1] - run.offsets[ub];
         if (na != nb) return na < nb ? -1 : 1;

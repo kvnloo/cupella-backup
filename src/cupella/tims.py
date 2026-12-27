@@ -116,7 +116,7 @@ def _read_tims_tables(ext: Any, folder: Path, t: _Tables, n_threads: int = 0) ->
         before = int(p["spectrum"].max()) + 1 if len(p) else before
     pieces = pd.concat(parts, ignore_index=True)
     pieces["minute"] = pieces["minute"].astype(np.float32)
-    first = pieces.drop_duplicates("spectrum").sort_values(["minute", "level", "lower", "upper", "precursor", "charge"], kind="stable")
+    first = pieces.drop_duplicates("spectrum").sort_values(["minute", "level", "lower", "upper", "precursor", "charge", "to"], ascending=[True, True, True, True, True, True, False], kind="stable")
     pieces["spectrum"] = pd.Series(np.arange(len(first)), index=first["spectrum"].to_numpy()).loc[pieces["spectrum"].to_numpy()].to_numpy()
     mobility = _mobility_scale(t, int(frames["TimsCalibration"].iloc[0]), int(scans.max()))
     sample = survey[np.unique(np.linspace(0.2 * survey.size, 0.8 * survey.size, 8).astype(np.int64))] if survey.size > 10 else survey

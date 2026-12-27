@@ -2,6 +2,24 @@
 
 All notable changes to CUPELLA are documented in this file.
 
+## [0.14.0] - 2026-12-26
+
+### Added
+- **Cross-run DIA second look & empirical-Bayes precursor prior (`runs.py`, `runs_core.hpp`):** Replaces heuristic cross-run MBR with a pair-symmetric, leave-one-run-out empirical-Bayes precursor presence prior (`RunsPrior`), monotone top-8 shared-anchor RT alignment (`Minutes`), and leave-one-run-out fragment-share shrinkage (`OtherRuns`). Raises 100%-complete precursors by **+14.9% to +39.2%** and 100%-complete proteins by **+5.6% to +26.9%** across all 4 multi-run DIA cohorts (Exploris 4-run `39,689 -> 53,419`, AIF 6-run `52,207 -> 72,652`, Astral 6-run `78,969 -> 107,737`, timsTOF 4-run `57,003 -> 65,470`), tightening shared-protein Human IQR on all 3 HYE DIA cohorts and shared Yeast IQR on AIF and Astral (while shared Yeast widens +1.5% on Exploris and shared *E. coli* widens slightly by +2% to +11% across the 3 DIA cohorts).
+- **DDA MS1 apex quantification & shifted-nucleon survey transfer (`survey.py`, `survey_core.hpp`):** Adds peak-climbing `M..M+3` envelope smoothing, 3-scan `M + M+1` apex quantification, and empirical-null shifted-nucleon (`+11, -7, +19` nucleons) cross-run MS1 transfer for DDA. Raises apples-to-apples 100%-complete DDA precursors by **+35.5% to +38.3%** (`QE 6-run 40,860 -> 55,364`, peptides `35,717 -> 47,603`; `Astral 6-run 33,572 -> 46,423`, peptides `31,382 -> 43,013`), tightening shared-protein MaxLFQ IQRs across **ALL 3 species (-24.2% to -59.5%)** on both cohorts while cutting peak RAM by **-17.2%** (QE) and **-25.5%** (Astral).
+- **Lower cohort & single-run peak memory (`dia_core.hpp`, `elution.hpp`, `tims_reader.hpp`):** Cuts 12-run HeLa DIA peak RAM by **39.4%** (`12.15 -> 7.36 GiB`) with a **7–17x smaller** marginal RAM slope beyond 4 runs (`4->12`: `516.6 -> 30.0 MiB/run` [`17.2x` in this session, `6.8x`–`12.2x` in earlier sessions]; `1->4` is `1.2x`, `616.6 -> 526.5 MiB/run`), lowers peak RAM across 5 of 6 multi-run cohorts (`-4.0% to -25.5%`, timsTOF essentially unchanged at `+0.1%` here, `-1.6%` and `+1.1%` in earlier sessions), changes single-run DIA peak RAM from `+0.9%` (phospho plain library) to `-20.2%` (SWATH library; *E. coli* `-6.6%` with a library, `-2.1%` without), and shrinks `pb_tims_low_B18` peak RAM (`37.40 -> 34.49 GiB`).
+- **New `CupellaResult.precursors` table & DDA MS1 columns:** Non-TMT DDA results now populate `result.precursors` (exported as `precursors.tsv`) and include `precursor_amount`, `precursor_min`, and `precursor_ppm` columns.
+
+### Changed
+- **Schema reduction on DIA `psms` / `peptides`:** Internal 108-column `X_base` feature columns are no longer attached to DIA `result.psms` or `result.peptides` tables (all identification, q-value, RT, mass-error, and 12-transition quantification columns remain unchanged).
+- **Experiment-wide list defined strictly before cross-run second look:** Experiment-wide DIA precursor and protein-group FDR now rests strictly on first-look experiment-wide calibrated standing before `look_again` runs, trading a `-0.8% to -2.5%` dip in experiment-wide DIA protein groups and `2.8% to 27.7%` longer multi-run wall time for `+14.9% to +39.2%` more 100%-complete precursors and `+5.6% to +26.9%` more 100%-complete proteins.
+
+### Fixed
+- Eliminated self-run target leakage and missed-run RT contamination in `OtherRuns.__init__` by weighting each donor run strictly from its own independent evidence.
+- Unified `_odds_without_a_law` onto the `m * n_searched` search-space denominator with bounded `1e-4 * tanh` tie-breaking, added a lower decoy-bulk anchor knot `max(fitted_ratio, -log(1 + m * below.rows))` (floored at `-log(1 + m * below.rows)`) in `prior_core.hpp` for runs with no surviving negative signal knot, and preserved first-look weights (`c = 0`) in `look_again` whenever the second look is uncalibrated.
+- Hardened `Survey.learn`, `Survey._learn_width`, and `Traces::read` against exact-mass zero tolerance, sub-LOD tolerance pinching, elevated-baseline width runaway, overlapping high-charge isotope windows, and non-finite inputs.
+- Fixed CLI run-order tie-breaking in `_reference(searches)` (content fingerprint), stopped leaking `"mobility_lane"` into `result.peptides`, and added `NOTICE` to `license-files` in `pyproject.toml`.
+
 ## [0.13.0] - 2026-12-26
 
 ### Added

@@ -203,9 +203,8 @@ def test_empty_dia_schema_has_run_precursor_q() -> None:
     assert "run_precursor_q" not in ea.psms.columns
 
 
-def test_quantify_dia_proteins_gates_run_precursor_q_and_mbr_override() -> None:
-    # Run r1 has run_precursor_q = 0.85 (> 0.01) for P1 AND a hostile mbr_fa_override requesting replacement;
-    # gating must keep (P1, r1) strictly NaN in protein_matrix and 0 in precursor_counts.
+def test_quantify_dia_proteins_gates_run_precursor_q() -> None:
+    # Run r1 has run_precursor_q = 0.85 (> 0.01) for P1: (P1, r1) stays NaN in protein_matrix and 0 in precursor_counts.
     df = pd.DataFrame({
         "is_target": [True, True, True, True],
         "precursor_q": [0.001, 0.001, 0.001, 0.001],
@@ -217,10 +216,7 @@ def test_quantify_dia_proteins_gates_run_precursor_q_and_mbr_override() -> None:
         "protein_group": ["P1", "P1", "P2", "P2"],
         **{f"fa_{i}": [100.0, 50.0, 100.0, 100.0] for i in range(12)},
     })
-    cand_p = np.array([0, 1], dtype=np.int32)
-    p3_fa6 = np.full((2, 2, 6), 500.0, dtype=np.float32)
-    rm_ov = np.array([[False, True], [False, False]], dtype=bool)
-    pm, cm, _ = engine._quantify_dia_proteins(df, ["r0", "r1"], 0.01, mbr_fa_override=(cand_p, p3_fa6, rm_ov))
+    pm, cm, _ = engine._quantify_dia_proteins(df, ["r0", "r1"], 0.01)
     assert np.isfinite(pm.loc["P1", "r0"]) and int(cm.loc["P1", "r0"]) == 1
     assert np.isnan(pm.loc["P1", "r1"]) and int(cm.loc["P1", "r1"]) == 0
     assert np.isfinite(pm.loc["P2", "r0"]) and np.isfinite(pm.loc["P2", "r1"])

@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--library", default=None, help="Optional spectral library .tsv")
     sp.add_argument("--mod", action="append", default=None, help="Biological modification (e.g. Oxidation@M, Phospho@STY, Acetyl@N-term, TMT10)")
     sp.add_argument("--label-impurities", default=None, help="Optional isotope table of the TMT lot (TSV or CSV: a row per channel; columns such as -13C, -15N, +15N, +13C, in percent)")
-    sp.add_argument("--enzyme", default="trypsin", help="Protease/digestion assay: trypsin (default), semi-tryptic, lysc, chymotrypsin, gluc, aspn, argc, nonspecific/hla")
+    sp.add_argument("--enzyme", default="trypsin", help="Protease/digestion assay: trypsin (default), semi-tryptic, lysc, chymotrypsin, gluc, aspn, argc, nonspecific/hla, none (the FASTA file lists peptides)")
     sp.add_argument("--design", default=None, help="Optional sample design TSV (must contain run_id column)")
     sp.add_argument("--fdr", type=float, default=0.01, help="Nominal FDR target (default: 0.01)")
     sp.add_argument("--flr", type=float, default=0.01, help="Nominal PTM FLR threshold; sets passes_flr in ptm_sites.tsv (default: 0.01)")

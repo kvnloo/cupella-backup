@@ -266,7 +266,8 @@ inline SpectraRun read(const Frames& frames, const std::vector<double>& temperat
     std::vector<size_t> place(pieces.frame.size(), 0);  // of a piece among those at hand
     SpectraRun run;
     run.offsets.assign(1, 0);
-    run.mz.reserve(static_cast<size_t>(n_points)); run.intensity.reserve(static_cast<size_t>(n_points)); run.mobility.reserve(static_cast<size_t>(n_points));     // takes no memory until it is used
+    const size_t est_pts = static_cast<size_t>(std::max<int64_t>(0, n_points / 4));
+    run.mz.reserve(est_pts); run.intensity.reserve(est_pts); run.mobility.reserve(est_pts);
     std::string error;
     std::atomic<bool> failed{false};
 #ifdef _OPENMP
@@ -342,6 +343,8 @@ inline SpectraRun read(const Frames& frames, const std::vector<double>& temperat
             run.offsets.push_back(static_cast<int64_t>(run.mz.size()));
         }
     }
+    { std::vector<Peaks>().swap(peaks); std::vector<std::vector<Point>>().swap(kept); std::vector<Piece>().swap(wanted); std::vector<size_t>().swap(starts); std::vector<size_t>().swap(place); }
+    run.mz.shrink_to_fit(); run.intensity.shrink_to_fit(); run.mobility.shrink_to_fit();
     run.mobility_peak = spread.scans * std::abs(mobility.back() - mobility.front()) / static_cast<double>(mobility.size() - 1);
     run.n_spectra = static_cast<int64_t>(n);
     run.ms_level = spectra.level; run.rt_min = spectra.minute; run.precursor_mz = spectra.precursor; run.iso_lower = spectra.lower; run.iso_upper = spectra.upper; run.precursor_charge = spectra.charge;

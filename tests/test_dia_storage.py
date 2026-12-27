@@ -1,6 +1,9 @@
 """DIA storage changes must preserve precursor order, bit-exactness, and parallel release safety."""
 from __future__ import annotations
 
+import gc
+import weakref
+
 import numpy as np
 from cupella import engine
 
@@ -38,6 +41,41 @@ def _make_run_and_index(strips: int):
     empty = scans[:0]
     index = ext.build_dia_run_index(run, empty, [scans] * strips, [np.zeros(len(rt), dtype=np.int8)] * strips, 1)
     return ext, index, mz, weight, rt, pp, empty
+
+
+def test_an_index_owns_its_spectra_and_lets_the_run_go() -> None:
+    ext = engine.ext
+    scans = np.arange(6, dtype=np.int32)
+    run = ext.from_arrays(np.arange(7) * 2, np.tile([300.0, 400.0], 6), np.ones(12, dtype=np.float32), scans, np.full(6, 2, dtype=np.uint8), scans.astype(np.float32),
+                          np.full(6, 500.0), np.full(6, 490.0), np.full(6, 510.0), scans * 0)
+    alive = weakref.ref(run)
+    index = ext.build_dia_run_index(run, scans[:0], [scans], [np.zeros(6, dtype=np.int8)], 1)
+    del run
+    gc.collect()
+    assert alive() is None and index is not None
+
+
+def test_the_first_run_is_handed_over_and_not_held_beside_the_search(monkeypatch, tmp_path) -> None:
+    """The spectra of the first run, read to see how it was acquired, take gigabytes: nobody but the search itself may hold them."""
+    class Run:
+        def metadata(self) -> dict:
+            return {"ms_level": np.array([1, 2], dtype=np.uint8)}
+
+    held: list = []
+
+    def pipeline(*_, at_hand=None, **__):
+        run = at_hand.pop()
+        held.append(weakref.ref(run))
+        del run
+        gc.collect()
+        return held[0]() is None
+
+    (tmp_path / "a.mzML").write_text("")
+    (tmp_path / "a.fasta").write_text(">p\nPEPTIDEK\n")
+    monkeypatch.setattr(engine, "_load_run", lambda path, n_threads: Run())
+    monkeypatch.setattr(engine, "detect_acquisition_mode", lambda meta: "dda")
+    monkeypatch.setattr(engine, "_search_dda_pipeline", pipeline)
+    assert engine.search(tmp_path / "a.mzML", fasta=tmp_path / "a.fasta") is True
 
 
 def test_chunk_order_edge_cases_and_nnls() -> None:

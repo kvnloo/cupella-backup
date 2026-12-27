@@ -45,7 +45,8 @@ inline RateLaw rate_grid(int64_t n_peptides) {
 
 // The law that makes the evidence of all proteins likeliest. like[g * K + k]: likelihood of row g at rate k, up to a factor of its
 // own; weight[g]: number of proteins it stands for. Always resets to uniform so support points zeroed on an earlier BP sweep revive cleanly.
-inline void learn_law(RateLaw& r, const std::vector<double>& like, const std::vector<double>& weight, [[maybe_unused]] int n_threads) {
+template <class T>
+inline void learn_law(RateLaw& r, const std::vector<T>& like, const std::vector<double>& weight, [[maybe_unused]] int n_threads) {
     const size_t K = r.rate.size(), R = weight.size();
     const double n_known = std::accumulate(weight.begin(), weight.end(), 0.0);
     r.law.assign(K, 1.0 / static_cast<double>(K));
@@ -61,7 +62,7 @@ inline void learn_law(RateLaw& r, const std::vector<double>& like, const std::ve
         for (int64_t b = 0; b < blocks; ++b) {
             double* s = part.data() + static_cast<size_t>(b) * K;
             for (size_t g = static_cast<size_t>(b) * kBlock; g < std::min(R, (static_cast<size_t>(b) + 1) * kBlock); ++g) {
-                const double* l = like.data() + g * K;
+                const T* l = like.data() + g * K;
                 double all = 0.0;
                 for (size_t k = 0; k < K; ++k) all += l[k] * r.law[k];
                 const double share = weight[g] / std::max(1e-300, all);
@@ -453,18 +454,49 @@ inline ScoreRatio score_ratio(int64_t n, const double* score, const uint8_t* is_
         }
         stack.push_back(std::move(k));
     }
+    Block below;
+    bool has_below = false;
     for (const Block& k : stack) {
         const double at = k.sum / k.rows, value = best(k, 0.5, k.value), L = std::exp(value);
         double true_ones = 0.0;
         for (const Bin& b : k.bin) true_ones += b.target * share[b.at] * L / (rest[b.at] + share[b.at] * L);
-        if (true_ones < 0.5 || (!out.score.empty() && !(at > out.score.back()))) continue;     // no sign of a true match: nothing to learn
+        if (true_ones < 0.5) {
+            if (out.score.empty()) {
+                if (!has_below) {
+                    below = k;
+                    has_below = true;
+                } else {
+                    both.clear();
+                    for (auto a = below.bin.cbegin(), b = k.bin.cbegin(); a != below.bin.cend() || b != k.bin.cend();) {
+                        if (b == k.bin.cend() || (a != below.bin.cend() && a->at < b->at)) both.push_back(*a++);
+                        else if (a == below.bin.cend() || b->at < a->at) both.push_back(*b++);
+                        else { both.push_back({a->at, a->target + b->target, a->all + b->all}); ++a; ++b; }
+                    }
+                    below.bin.swap(both);
+                    below.rows += k.rows;
+                    below.sum += k.sum;
+                }
+            }
+            continue;
+        }
+        if (!out.score.empty() && !(at > out.score.back())) continue;
         out.score.push_back(at);
         out.log_ratio.push_back(out.log_ratio.empty() ? value : std::max(value, out.log_ratio.back()));
     }
+    // Compute upward right-tail slope strictly from the real signal knots (0.0 for a single signal knot, never using the
+    // decoy-bulk anchor), then anchor the left tail with the pooled below-signal block whenever no negative knot survived.
     if (out.score.size() >= 2) {
         const double span = out.score.back() - out.score.front();
         if (span > 1e-6 * std::max(1.0, std::abs(out.score.front()))) {
             out.slope = (out.log_ratio.back() - out.log_ratio.front()) / span;
+        }
+    }
+    if (!out.score.empty() && out.log_ratio.front() >= 0.0 && has_below && below.rows > 0.0) {
+        const double b_at = below.sum / below.rows;
+        const double b_val = std::max(-std::log(1.0 + m * below.rows), best(below, 0.5, 0.0));
+        if (b_at < out.score.front() && b_val < out.log_ratio.front()) {
+            out.score.insert(out.score.begin(), b_at);
+            out.log_ratio.insert(out.log_ratio.begin(), b_val);
         }
     }
     return out;

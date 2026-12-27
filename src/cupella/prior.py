@@ -52,7 +52,7 @@ class ScoreRatio:
         )
         self.at, self.value, self.slope = np.asarray(at, dtype=np.float64), np.asarray(value, dtype=np.float64), float(slope)
         span_ok = self.at.size >= 2 and float(self.at[-1] - self.at[0]) > 1e-6 * max(1.0, abs(float(self.at[0])))
-        self.valid = bool(span_ok and np.isfinite(self.slope) and self.slope > 0.0)
+        self.valid = bool(span_ok and np.isfinite(self.slope) and (self.slope > 0.0 or (self.slope == 0.0 and float(self.value[-1]) > float(self.value[0]))))
 
     def __call__(self, score: np.ndarray) -> np.ndarray:
         s = np.asarray(score, dtype=np.float64)
@@ -153,6 +153,7 @@ class MatchOdds:
     def __init__(self, score: np.ndarray, is_target: np.ndarray, peptide: np.ndarray, space: SearchSpace, m: int, single: bool, n_threads: int) -> None:
         self.info: dict[str, Any] = {}
         self.log_odds: np.ndarray | None = None
+        self.at_large = -math.inf               # log odds that a peptide is there, whichever it is
         self.single = bool(single)
         self._fold_ratios: list[ScoreRatio] = []
         self._pep_fold: np.ndarray | None = None
@@ -206,6 +207,7 @@ class MatchOdds:
         there = float((seen / (1.0 + seen)).sum())
         if not 1.0 <= there < space.n_searched:             # less than one expected true peptide
             return
+        self.at_large = math.log(there / (space.n_searched - there))
 
         prior, rate, law, sweeps = ext.protein_prior(
             space.offset, space.protein, seen * (space.n_searched - there) / there,

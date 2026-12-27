@@ -52,7 +52,7 @@ def _write_synthetic_mgf(path: Path, n_spec: int, seed: int = 1, plant_seq: str 
 
 
 def test_version_and_api_contract() -> None:
-    assert cupella.__version__ == "0.13.0"
+    assert cupella.__version__ == "0.14.0"
     params = set(inspect.signature(cupella.search).parameters.keys())
     assert params == {"spectra", "fasta", "library", "modifications", "enzyme", "design", "label_impurities", "fdr", "flr", "threads", "decoy_seed"}
 
@@ -605,17 +605,9 @@ def test_cross_run_tail_alignment_monotone_and_heavy_tail() -> None:
 
     rng = np.random.default_rng(13)
     n_p = 2000
-    pid = np.repeat(np.arange(n_p, dtype=np.int32), 4)
-    ist = np.tile([True, False, False, False], n_p)
-    s0 = rng.normal(0.0, 1.0, size=4 * n_p)
-    s1 = rng.normal(0.0, 10.0, size=4 * n_p)
-    sc = np.concatenate([s0, s1])
-    ri = np.concatenate([np.zeros(4 * n_p, dtype=np.int32), np.ones(4 * n_p, dtype=np.int32)])
-    al = engine._tail_align_multirun_scores(sc, np.tile(ist, 2), np.tile(pid, 2), ri, 2)
-    q0 = float(np.quantile(al[: 4 * n_p][~ist], 0.99))
-    q1 = float(np.quantile(al[4 * n_p :][~ist], 0.99))
-    assert abs(q0 - q1) < 0.25
-    assert np.array_equal(engine._tail_align_multirun_scores(s0, ist, pid, np.zeros(4 * n_p, dtype=np.int32), 1), s0)
+    pid, ist = np.repeat(np.arange(n_p, dtype=np.int32), 4), np.tile([True, False, False, False], n_p)
+    narrow, wide = (engine._odds_without_a_law(rng.normal(0.0, spread, size=4 * n_p), ist, pid) for spread in (1.0, 10.0))
+    assert abs(float(np.quantile(narrow[~ist], 0.99)) - float(np.quantile(wide[~ist], 0.99))) < 0.25
 
 
 def test_no_median_length_digest_cliff(tmp_path: Path) -> None:

@@ -11,9 +11,9 @@ from test_per_run_q import _build_synthetic_library, _render_dia_run
 import cupella
 from cupella import _cupella_ext as ext
 from cupella import engine
-from cupella.engine import _tail_align_multirun_scores
 from cupella.evidence import learn_promise, least_worth, look_of
 from cupella.fdr import infer_protein_groups
+from cupella.prior import MatchOdds, SearchSpace
 
 _LOOK = np.array([look_of(c) for c in ext.dia_packed_feature_names()])
 _MASS = {"A": 71.03711, "D": 115.02694, "E": 129.04259, "F": 147.06841, "G": 57.02146, "H": 137.05891, "L": 113.08406, "N": 114.04293,
@@ -106,32 +106,27 @@ def test_what_is_given_up_holds_few_right_ones() -> None:
     assert least_worth(ratio, ratio, 6_000, 0.0) == ratio.min()
 
 
-def test_runs_are_aligned_as_if_nothing_had_been_given_up() -> None:
+def _standing(score: np.ndarray, is_t: np.ndarray, peptide: np.ndarray, space: SearchSpace) -> np.ndarray:
+    """How a run says that its peaks are right, before their proteins are asked."""
+    odds = MatchOdds(score, is_t, peptide, space, 3, True, 2)
+    return odds(score, peptide) - odds.log_odds[peptide] + odds.at_large
+
+
+def test_runs_meet_on_one_scale_whatever_their_scores_and_what_was_given_up() -> None:
     rng = np.random.default_rng(5)
-    n = 40_000
-    pair, is_t = np.tile(np.repeat(np.arange(n // 4), 4), 2), np.tile(np.arange(n) % 4 == 0, 2)
-    run, score = np.repeat([0, 1], n), np.concatenate((rng.normal(0.0, 1.0, n), rng.normal(1.0, 2.0, n)))
-    score[is_t & (pair % 3 == 0)] += 6.0
-    whole = _tail_align_multirun_scores(score, is_t, pair, run, 2)
-    keep = score > np.array([1.0, 2.0])[run]            # another share in each run
-    part = _tail_align_multirun_scores(score[keep], is_t[keep], pair[keep], run[keep], 2, [int((~is_t[:n]).sum())] * 2)
-    assert np.abs(part - whole[keep]).max() < 0.1
-
-
-def test_a_run_that_kept_few_decoys_is_aligned_like_the_others() -> None:
-    """A clean or a small run may have kept a handful of decoys or none. What stands above them stands above all that were searched."""
-    rng = np.random.default_rng(6)
-    n = 40_000
-    pair, is_t = np.tile(np.repeat(np.arange(n // 4), 4), 2), np.tile(np.arange(n) % 4 == 0, 2)
-    run, score = np.repeat([0, 1], n), np.concatenate((rng.normal(0.0, 1.0, n), rng.normal(1.0, 2.0, n)))
-    score[is_t & (pair % 3 == 0)] += 12.0
-    whole = _tail_align_multirun_scores(score, is_t, pair, run, 2)
-    decoys = np.sort(score[(run == 0) & ~is_t])[::-1]
-    for left in (10, 0):
-        keep = (run == 1) | (score > decoys[left])
-        part = _tail_align_multirun_scores(score[keep], is_t[keep], pair[keep], run[keep], 2, [3 * n // 4] * 2)
-        clear = (run[keep] == 0) & is_t[keep] & (score[keep] > decoys[0])
-        assert clear.sum() > 3_000 and np.abs(part - whole[keep])[clear].max() < 0.7
+    n = 12_000
+    peptide, is_t = np.repeat(np.arange(n), 4), np.tile(np.arange(4) == 0, n)
+    space = SearchSpace.complete(np.arange(n + 1), np.arange(n) // 10, n // 10)
+    there = is_t & (rng.random(n) < 0.3)[peptide]
+    score = rng.normal(0.0, 1.0, peptide.size) + 4.0 * there
+    whole = _standing(score, is_t, peptide, space)
+    assert np.abs(_standing(5.0 * score + 7.0, is_t, peptide, space) - whole).max() < 1e-6
+    for bar in (0.0, 1.0):
+        keep = score > bar
+        near = np.abs(whole[keep]) < 4.0                    # where it is decided what is called
+        assert near.sum() > 500 and np.median(np.abs(_standing(score[keep], is_t[keep], peptide[keep], space) - whole[keep])[near]) < 0.4
+    right = np.mean(there[is_t & (whole > 1.0) & (whole < 3.0)])        # and they are what they say
+    assert 0.7 < right < 0.97
 
 
 def test_protein_groups_do_not_depend_on_what_was_given_up() -> None:

@@ -15,6 +15,8 @@
 #include "site_model.hpp"
 #include "text_core.hpp"
 #include "prior_core.hpp"
+#include "runs_core.hpp"
+#include "survey_core.hpp"
 #include "protein_core.hpp"
 #include "unmix.hpp"
 #include "isobaric.hpp"
@@ -35,6 +37,9 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 #ifdef __unix__
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -1251,6 +1256,12 @@ struct BoostedRegression {
 PYBIND11_MODULE(_cupella_ext, m) {
     m.doc() = "CUPELLA C++20 core extension (OpenMP-optional, deterministic)";
 
+    // The C library keeps what has been freed, also between runs of which each needs gigabytes; this returns it to the system.
+    m.def("give_back_memory", []() {
+#ifdef __GLIBC__
+        malloc_trim(0);
+#endif
+    }, py::call_guard<py::gil_scoped_release>());
     m.def("has_openmp", []() {
 #ifdef _OPENMP
         return true;
@@ -1832,6 +1843,32 @@ PYBIND11_MODULE(_cupella_ext, m) {
         return py::make_tuple(vec_to_np(r.score), vec_to_np(r.log_ratio), r.slope);
     }, py::arg("score"), py::arg("is_target"), py::arg("log_odds"), py::arg("m_decoys"), py::arg("single"));
 
+    // Prior log odds of every precursor in every run from its protein there and from its target in the other runs (runs_core.hpp).
+    const auto of_one_run = [](const RunsPrior& prior, const ArrC<double>& protein, const ArrC<double>& ratio, const ArrC<uint8_t>& searched) {
+        const int64_t n = prior.size();
+        if (protein.size() != n || ratio.size() != n || searched.size() != n) throw std::invalid_argument("RunsPrior: one value for every precursor expected");
+        const double* p = protein.data(); const double* l = ratio.data();
+        for (int64_t i = 0; i < n; ++i) if (!std::isfinite(p[i]) || !(l[i] <= 700.0)) throw std::invalid_argument("RunsPrior: log odds must be finite, log ratios at most 700");
+    };
+    py::class_<RunsPrior>(m, "RunsPrior")
+        .def(py::init<int64_t>(), py::arg("n_precursors"))
+        .def("add", [of_one_run](RunsPrior& self, ArrC<double> protein, ArrC<double> ratio, ArrC<uint8_t> searched, int n_threads) {
+            of_one_run(self, protein, ratio, searched);
+            const double* p = protein.data(); const double* l = ratio.data(); const uint8_t* s = searched.data();
+            py::gil_scoped_release rel;
+            self.add(p, l, s, n_threads);
+        }, py::arg("protein"), py::arg("ratio"), py::arg("searched"), py::arg("n_threads") = 1)
+        .def("learn", &RunsPrior::learn, py::arg("n_threads") = 1, py::call_guard<py::gil_scoped_release>())
+        .def("log_odds", [of_one_run](const RunsPrior& self, ArrC<double> protein, ArrC<double> ratio, ArrC<uint8_t> searched, int n_threads) {
+            of_one_run(self, protein, ratio, searched);
+            const double* p = protein.data(); const double* l = ratio.data(); const uint8_t* s = searched.data();
+            std::vector<double> r;
+            { py::gil_scoped_release rel; r = self.log_odds(p, l, s, n_threads); }
+            return vec_to_np(r);
+        }, py::arg("protein"), py::arg("ratio"), py::arg("searched"), py::arg("n_threads") = 1)
+        .def_property_readonly("effect", [](const RunsPrior& self) { return vec_to_np(self.effect); })
+        .def_property_readonly("law", [](const RunsPrior& self) { return vec_to_np(self.law); });
+
     m.def("tsv_page_rows", [](int n_threads) {
         return kTsvBlock * (n_threads > 0 ? n_threads : omp_max_threads());
     });
@@ -2099,6 +2136,10 @@ PYBIND11_MODULE(_cupella_ext, m) {
         });
 
     // One model per fold, trained on the `train` matches outside that fold; `held` marks the families that choose the number of trees.
+    m.def("take_spectra", [](const SpectraRun& run, const std::vector<int32_t>& which) {
+        for (const int32_t s : which) if (s < 0 || s >= run.n_spectra) throw std::out_of_range("take_spectra: no such spectrum");
+        return take_spectra(run, which);
+    });
     m.def("join_runs", [](const std::vector<const SpectraRun*>& runs) {
         for (const SpectraRun* r : runs) if (r == nullptr) throw std::invalid_argument("join_runs: a run is missing");
         return join_runs(runs);
@@ -2462,6 +2503,48 @@ PYBIND11_MODULE(_cupella_ext, m) {
         return py::make_tuple(cos_a, ppm_a, log_a, dt_a);
     }, py::arg("run"), py::arg("spec_idx"), py::arg("neutral_mass"), py::arg("charge"),
        py::arg("pre_shift_ppm"), py::arg("pre_tol_ppm"), py::arg("n_threads") = 0);
+
+    // Known precursors in the survey scans of a run.
+    const auto survey_requests = [](const ArrC<double>& mz, const ArrC<int32_t>& charge, const ArrC<float>& voltage, const ArrC<double>& lo, const ArrC<double>& hi, double tol_ppm, double shift_ppm, double sigma) {
+        const py::ssize_t n = mz.size();
+        if (charge.size() != n || voltage.size() != n || lo.size() != n || hi.size() != n) throw std::invalid_argument("survey scans: arrays of different length");
+        if (!(std::isfinite(tol_ppm) && tol_ppm > 0.0) || !std::isfinite(shift_ppm) || !(std::isfinite(sigma) && sigma > 0.0)) throw std::invalid_argument("survey scans: tolerance and width must be positive");
+        std::vector<SurveyRequest> ask;
+        ask.reserve(static_cast<size_t>(n));
+        for (py::ssize_t i = 0; i < n; ++i) {
+            if (!(std::isfinite(mz.data()[i]) && mz.data()[i] > MASS_PROTON) || charge.data()[i] < 1) throw std::invalid_argument("survey scans: m/z and charge must be positive");
+            ask.push_back({mz.data()[i], charge.data()[i], voltage.data()[i], lo.data()[i], hi.data()[i]});
+        }
+        return ask;
+    };
+    m.def("survey_cycle", [](const SpectraRun& run) { return survey_detail::Lanes(run).cycle; }, py::arg("run"));
+    m.def("survey_peaks", [survey_requests](const SpectraRun& run, ArrC<double> mz, ArrC<int32_t> charge, ArrC<float> voltage, ArrC<double> lo, ArrC<double> hi, double tol_ppm, double shift_ppm, double sigma, int most, int n_threads) {
+        const auto ask = survey_requests(mz, charge, voltage, lo, hi, tol_ppm, shift_ppm, sigma);
+        if (most < 1) throw std::invalid_argument("survey scans: at least one peak must be asked for");
+        SurveyPeaks r;
+        { py::gil_scoped_release rel; r = survey_peaks(run, ask, tol_ppm, shift_ppm, sigma, most, n_threads); }
+        py::array_t<float> features({static_cast<py::ssize_t>(r.request.size()), static_cast<py::ssize_t>(SurveyPeaks::kNames.size())});
+        std::copy(r.x.begin(), r.x.end(), features.mutable_data());
+        py::dict out;
+        out["request"] = vec_to_np(r.request); out["peak_rank"] = vec_to_np(r.rank); out["x"] = features; out["minute"] = vec_to_np(r.minute);
+        out["first"] = vec_to_np(r.first); out["last"] = vec_to_np(r.last); out["amount"] = vec_to_np(r.amount);
+        return out;
+    }, py::arg("run"), py::arg("mz"), py::arg("charge"), py::arg("voltage"), py::arg("lo"), py::arg("hi"), py::arg("tol_ppm"), py::arg("shift_ppm"), py::arg("sigma"), py::arg("most"), py::arg("n_threads") = 1);
+    m.def("survey_errors", [survey_requests](const SpectraRun& run, ArrC<double> mz, ArrC<int32_t> charge, ArrC<float> voltage, ArrC<double> minute, double window_ppm, double shift_ppm) {
+        const auto ask = survey_requests(mz, charge, voltage, minute, minute, window_ppm, shift_ppm, 1.0);
+        std::vector<double> r;
+        { py::gil_scoped_release rel; r = survey_errors(run, ask, window_ppm, shift_ppm); }
+        return vec_to_np(r);
+    }, py::arg("run"), py::arg("mz"), py::arg("charge"), py::arg("voltage"), py::arg("minute"), py::arg("window_ppm"), py::arg("shift_ppm") = 0.0);
+    m.def("survey_at", [survey_requests](const SpectraRun& run, ArrC<double> mz, ArrC<int32_t> charge, ArrC<float> voltage, ArrC<double> minute, double tol_ppm, double shift_ppm, double sigma, int n_threads) {
+        const auto ask = survey_requests(mz, charge, voltage, minute, minute, tol_ppm, shift_ppm, sigma);
+        std::vector<double> r;
+        { py::gil_scoped_release rel; r = survey_at(run, ask, tol_ppm, shift_ppm, sigma, n_threads); }
+        py::array_t<double> out({static_cast<py::ssize_t>(ask.size()), static_cast<py::ssize_t>(4)});
+        std::copy(r.begin(), r.end(), out.mutable_data());
+        return out;
+    }, py::arg("run"), py::arg("mz"), py::arg("charge"), py::arg("voltage"), py::arg("minute"), py::arg("tol_ppm"), py::arg("shift_ppm"), py::arg("sigma"), py::arg("n_threads") = 1);
+    m.def("survey_peak_columns", [] { return std::vector<std::string>(SurveyPeaks::kNames.begin(), SurveyPeaks::kNames.end()); });
 
     m.def("elution_peaks", [](const SpectraRun& run, ArrC<int32_t> spec_idx, ArrC<double> neutral_mass, ArrC<int8_t> charge, double pre_shift_ppm, double pre_tol_ppm, int n_threads) {
         // Retention time (minutes) of every spectrum and the [first, last] survey retention times of its traced MS1 elution peak (-1 when untraced).
@@ -2866,11 +2949,17 @@ PYBIND11_MODULE(_cupella_ext, m) {
                 if (pa_hold.back().size() == sc_hold.back().size()) pa_ptrs[i] = pa_hold.back().data();
             }
         }
-        py::gil_scoped_release rel;
-        return build_dia_run_index(run, ms1_scans.data(), static_cast<int64_t>(ms1_scans.size()),
-                                   sc_ptrs, sc_lens, pa_ptrs, n_threads);
+        DiaRunIndex index;
+        {
+            py::gil_scoped_release rel;
+            index = build_dia_run_index(run, ms1_scans.data(), static_cast<int64_t>(ms1_scans.size()), sc_ptrs, sc_lens, pa_ptrs, n_threads);
+        }
+        const bool looks_into_run = index.run != nullptr;
+        py::object out = py::cast(std::move(index));
+        if (looks_into_run) py::detail::keep_alive_impl(out, py::cast(&run, py::return_value_policy::reference));      // others own their spectra, and the run can go
+        return out;
     }, py::arg("run"), py::arg("ms1_scans"), py::arg("strip_scans_list"),
-       py::arg("strip_parity_list"), py::arg("n_threads") = 0, py::keep_alive<0, 1>());
+       py::arg("strip_parity_list"), py::arg("n_threads") = 0);
 
     py::class_<Evidence>(m, "Evidence")
         .def_readonly("start", &Evidence::start)
@@ -3297,50 +3386,24 @@ PYBIND11_MODULE(_cupella_ext, m) {
         return py::make_tuple(vec_to_np(csr.uniq_il_for_pid), csr.all_prots, vec_to_np(csr.off_p), vec_to_np(csr.ids_p));
     });
 
-    m.def("transition_maxlfq_batch", [](
-        py::array_t<double, py::array::c_style | py::array::forcecast> F_batch,
-        py::object M1_obj,
-        py::array_t<int64_t, py::array::c_style | py::array::forcecast> pg_starts,
-        py::array_t<int64_t, py::array::c_style | py::array::forcecast> pg_ends,
-        int n_threads
-    ) {
-        if (F_batch.ndim() != 3) throw std::invalid_argument("F_batch must be 3D (n_up, n_runs, n_frags)");
-        if (pg_starts.ndim() != 1 || pg_ends.ndim() != 1 || pg_starts.size() != pg_ends.size()) {
-            throw std::invalid_argument("pg_starts and pg_ends must be 1D arrays of equal length");
-        }
-        const int64_t n_up = static_cast<int64_t>(F_batch.shape(0));
-        const int64_t nr = static_cast<int64_t>(F_batch.shape(1));
-        const int64_t nf = static_cast<int64_t>(F_batch.shape(2));
-        const int64_t npg = static_cast<int64_t>(pg_starts.size());
-        const int64_t* ps = pg_starts.data();
-        const int64_t* pe = pg_ends.data();
-        for (int64_t g = 0; g < npg; ++g) {
-            if (ps[g] < 0 || pe[g] < ps[g] || pe[g] > n_up) {
-                throw std::out_of_range("pg_starts/pg_ends slice out of bounds for F_batch");
-            }
-        }
-        py::array_t<double, py::array::c_style | py::array::forcecast> M1_arr;
-        const double* m1p = nullptr;
-        if (!M1_obj.is_none()) {
-            M1_arr = M1_obj.cast<py::array_t<double, py::array::c_style | py::array::forcecast>>();
-            if (M1_arr.ndim() != 2 || static_cast<int64_t>(M1_arr.shape(0)) != n_up || static_cast<int64_t>(M1_arr.shape(1)) != nr) {
-                throw std::invalid_argument("M1_batch must be 2D (n_up, n_runs) matching F_batch");
-            }
-            if (n_up > 0 && nr > 0) m1p = M1_arr.data();
-        }
+    m.def("transition_maxlfq", [](ArrC<int32_t> run, ArrC<float> area, ArrC<float> survey, ArrC<int64_t> first_row, ArrC<int64_t> first_precursor, int64_t n_runs, int n_threads) {
+        const int64_t rows = run.size(), precursors = first_row.size() - 1, groups = first_precursor.size() - 1;
+        if (area.ndim() != 2 || area.shape(0) != rows || survey.size() != rows || precursors < 0 || groups < 0 || n_runs < 0) throw std::invalid_argument("transition_maxlfq: one run, one line of areas and one survey area for every row expected");
+        const auto rising = [](const int64_t* p, int64_t n, int64_t last) {
+            if (p[0] != 0 || p[n] != last) return false;
+            for (int64_t i = 0; i < n; ++i) if (p[i + 1] < p[i]) return false;
+            return true;
+        };
+        if (!rising(first_row.data(), precursors, rows) || !rising(first_precursor.data(), groups, precursors)) throw std::out_of_range("transition_maxlfq: rows of precursors or precursors of groups do not fit");
+        for (int64_t q = 0; q < rows; ++q) if (run.data()[q] < 0 || run.data()[q] >= n_runs) throw std::out_of_range("transition_maxlfq: no such run");
         std::vector<double> flat;
-        {
-            py::gil_scoped_release rel;
-            flat = transition_maxlfq_batch_cpp(
-                (n_up > 0 && nr > 0 && nf > 0) ? F_batch.data() : nullptr,
-                m1p, npg > 0 ? ps : nullptr, npg > 0 ? pe : nullptr,
-                npg, nr, nf, n_threads
-            );
-        }
-        py::array_t<double> arr({static_cast<py::ssize_t>(npg), static_cast<py::ssize_t>(nr)});
-        if (!flat.empty()) std::memcpy(arr.mutable_data(), flat.data(), flat.size() * sizeof(double));
-        return arr;
-    }, py::arg("F_batch"), py::arg("M1_batch"), py::arg("pg_starts"), py::arg("pg_ends"), py::arg("n_threads") = 0);
+        const int64_t nf = area.shape(1);
+        const int32_t* pr = run.data(); const float* pa = area.data(); const float* ps = survey.data(); const int64_t* fr = first_row.data(); const int64_t* fp = first_precursor.data();
+        { py::gil_scoped_release rel; flat = transition_maxlfq(pr, pa, ps, fr, fp, groups, n_runs, nf, n_threads); }
+        py::array_t<double> out({static_cast<py::ssize_t>(groups), static_cast<py::ssize_t>(n_runs)});
+        std::copy(flat.begin(), flat.end(), out.mutable_data());
+        return out;
+    }, py::arg("run"), py::arg("area"), py::arg("survey"), py::arg("first_row"), py::arg("first_precursor"), py::arg("n_runs"), py::arg("n_threads") = 0);
 
     m.def("interference_weighted_precursor_quant_batch", [](
         py::array_t<double, py::array::c_style | py::array::forcecast> F_batch,

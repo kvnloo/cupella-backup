@@ -264,17 +264,22 @@ class DirectEvidence:
     TICKS = 10_000.0                # per minute
     _MAX_TICK = (1 << 26) - 1
 
-    def __init__(self, keys: np.ndarray, won_key: np.ndarray, minute: np.ndarray, score: np.ndarray, form_meta: np.ndarray | None = None) -> None:
+    @staticmethod
+    def forms_of(keys: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """The peptide forms of library entries, and the form of every entry; the same for all runs."""
+        forms, form = np.unique(keys.astype(np.int64) >> 3, return_inverse=True)
+        return forms, form.astype(np.int32)
+
+    def __init__(self, entries: tuple[np.ndarray, np.ndarray], won_key: np.ndarray, minute: np.ndarray, score: np.ndarray, form_meta: np.ndarray | None = None) -> None:
         self.form_meta = form_meta
         self.nothing = float(score.min()) if score.size else 0.0
-        forms, self.form = np.unique(keys.astype(np.int64) >> 3, return_inverse=True)
-        won = won_key.astype(np.int64) >> 3
+        (forms, self.form), won = entries, won_key.astype(np.int64) >> 3
         at = np.minimum(np.searchsorted(forms, won), max(0, forms.size - 1))
         known = forms[at] == won if forms.size else np.zeros(won.size, dtype=bool)
         self.won = self._sorted(at[known], minute[known], score[known])
 
     def _ticks(self, minute: np.ndarray) -> np.ndarray:
-        return np.clip(np.rint(np.nan_to_num(minute, nan=0.0) * self.TICKS).astype(np.int64), 0, self._MAX_TICK)
+        return np.clip(np.rint(np.nan_to_num(minute, nan=0.0).astype(np.float64) * self.TICKS).astype(np.int64), 0, self._MAX_TICK)
 
     def _sorted(self, owner: np.ndarray, minute: np.ndarray, score: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         code = (owner.astype(np.int64) << 26) | self._ticks(minute)
@@ -283,7 +288,7 @@ class DirectEvidence:
 
     def _near(self, form: np.ndarray, minute: np.ndarray, width: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         code, score = self.won
-        base = form << 26
+        base = form.astype(np.int64) << 26
         lo = np.searchsorted(code, base | self._ticks(minute - width), side="left")
         hi = np.searchsorted(code, base | self._ticks(minute + width), side="right")
         best = np.full(form.size, self.nothing, dtype=np.float32)
@@ -527,5 +532,6 @@ def join_libraries(parts: list[SpectralLibrary], n_decoys: int, won: dict[Any, t
     )
     if won is not None:
         keys, meta = (np.concatenate([p.forms[j] for p in parts]) for j in (0, 1))
-        lib.direct = {run: DirectEvidence(keys, *w, meta) for run, w in won.items()}
+        entries = DirectEvidence.forms_of(keys)
+        lib.direct = {run: DirectEvidence(entries, *won.pop(run), meta) for run in list(won)}
     return lib

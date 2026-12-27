@@ -150,6 +150,27 @@ inline ElutionSpectra elution_spectra(const SpectraRun& run, const MatchBatch& b
     return out;
 }
 
+// Some spectra of a run, in the given order.
+inline SpectraRun take_spectra(const SpectraRun& run, const std::vector<int32_t>& which) {
+    SpectraRun out;
+    out.offsets.push_back(0);
+    const auto pick = [&](auto& to, const auto& from) { if (!from.empty()) for (const int32_t s : which) to.push_back(from[static_cast<size_t>(s)]); };
+    for (const int32_t s : which) {
+        const auto first = run.offsets[static_cast<size_t>(s)], last = run.offsets[static_cast<size_t>(s) + 1];
+        out.offsets.push_back(out.offsets.back() + last - first);
+        out.mz.insert(out.mz.end(), run.mz.begin() + first, run.mz.begin() + last);
+        out.intensity.insert(out.intensity.end(), run.intensity.begin() + first, run.intensity.begin() + last);
+        if (!run.mobility.empty()) out.mobility.insert(out.mobility.end(), run.mobility.begin() + first, run.mobility.begin() + last);
+    }
+    pick(out.scan_num, run.scan_num); pick(out.ms_level, run.ms_level); pick(out.rt_min, run.rt_min); pick(out.precursor_mz, run.precursor_mz);
+    pick(out.iso_target, run.iso_target); pick(out.iso_lower, run.iso_lower); pick(out.iso_upper, run.iso_upper); pick(out.precursor_charge, run.precursor_charge);
+    pick(out.faims_cv, run.faims_cv); pick(out.mobility_lo, run.mobility_lo); pick(out.mobility_hi, run.mobility_hi);
+    out.parent_spec_idx.assign(which.size(), -1);
+    out.mobility_peak = run.mobility_peak;
+    out.n_spectra = static_cast<int64_t>(which.size());
+    return out;
+}
+
 // The spectra of several runs one after another.
 inline SpectraRun join_runs(const std::vector<const SpectraRun*>& runs) {
     SpectraRun out;

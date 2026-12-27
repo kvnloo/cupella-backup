@@ -428,6 +428,60 @@ def test_the_route_does_not_depend_on_threads_or_on_the_order_of_the_fasta_file(
     pd.testing.assert_frame_equal(a[["sequence", "charge", "rt_apex", "score", "precursor_q", "protein_q"]], b[["sequence", "charge", "rt_apex", "score", "precursor_q", "protein_q"]], rtol=1e-6, atol=1e-6)
 
 
+def _direct_search(rng: np.random.Generator, name: str, forms: np.ndarray) -> engine._DirectSearch:
+    """A run that has found some peptide forms; the intensities of a spectrum tell its form and its run."""
+    n = forms.size
+    mz = np.sort(rng.uniform(200.0, 1500.0, (n, 5)), axis=1)
+    spectra = ext.from_arrays(
+        np.arange(n + 1, dtype=np.int64) * 5, mz.ravel(), np.repeat(1000.0 * forms + sum(map(ord, name)), 5).astype(np.float32), np.arange(n, dtype=np.int32), np.full(n, 2, dtype=np.uint8),
+        np.zeros(n, dtype=np.float32), np.zeros(n), np.zeros(n), np.zeros(n), np.full(n, 2, dtype=np.int32),
+    )
+    found = pd.DataFrame({"key": forms, "score": rng.normal(0.0, 1.0, n), "rt_min": 10.0 + 0.05 * forms, "mobility": np.nan}).iloc[spectra.to_dict()["scan_num"]].reset_index(drop=True)
+    nothing = np.zeros(0)
+    return engine._DirectSearch((name,), (0.0, 100.0), np.zeros((0, 2)), {}, nothing, nothing, nothing, nothing, found[["key", "rt_min", "mobility"]].copy(), found, spectra)
+
+
+def test_every_form_teaches_with_its_best_spectrum_whatever_the_order_of_the_runs() -> None:
+    def runs() -> list[engine._DirectSearch]:
+        rng = np.random.default_rng(3)
+        return [_direct_search(rng, name, np.sort(rng.choice(1000, 300, replace=False))) for name in "abcd"]
+
+    seen = []
+    for order in ((0, 1, 2, 3), (3, 1, 0, 2)):
+        teachers, best = engine._Teachers(), {}
+        for r in (x := runs()):
+            for row in r.found.itertuples():
+                if row.key not in best or row.score > best[row.key][0]:
+                    best[row.key] = row.score, 1000.0 * row.key + ord(r.fingerprint[0])
+        for k in order:
+            teachers.add(x[k])
+            assert x[k].found is None and x[k].spectra is None
+        assert teachers.found["key"].is_unique and set(teachers.found["key"]) == set(best)
+        held = teachers.spectra.to_dict()
+        for i, row in enumerate(teachers.found.itertuples()):
+            assert (row.score, float(held["intensity"][held["offsets"][i]])) == best[row.key]
+            assert held["offsets"][i + 1] - held["offsets"][i] == 5
+        seen.append(teachers.found.sort_values("key")[["key", "score", "run"]].reset_index(drop=True))
+    pd.testing.assert_frame_equal(*seen)
+
+
+def test_times_of_several_runs_meet_on_one_scale() -> None:
+    rng = np.random.default_rng(4)
+    runs = [_direct_search(rng, name, np.sort(rng.choice(1000, size, replace=False))) for name, size in (("a", 500), ("b", 300), ("c", 12))]
+    runs[1].times["rt_min"] = 1.1 * runs[1].times["rt_min"] - 2.0
+    keys = np.arange(1000)
+    got = engine._common_times(runs, keys)
+    known = np.isin(keys, runs[0].times["key"]) | np.isin(keys, runs[1].times["key"])
+    np.testing.assert_allclose(got[known], 10.0 + 0.05 * keys[known], atol=0.3)
+    assert np.isnan(got[~known]).all()                      # the third run shares too few forms with the first to tell the time
+
+
+def test_a_union_of_sorted_lists() -> None:
+    rng = np.random.default_rng(5)
+    parts = [np.unique(rng.integers(0, 5000, n)) for n in (10, 0, 4000, 1, 300, 700)]
+    np.testing.assert_array_equal(engine._union(parts), np.unique(np.concatenate(parts)))
+
+
 def test_a_run_without_peptides_gives_no_calls(tmp_path: Path) -> None:
     rng = np.random.default_rng(9)
     run = _Mzml()

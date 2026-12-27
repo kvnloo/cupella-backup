@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use CUPELLA in your research, please cite it as below."
 title: "CUPELLA: Open-Source, Zero-Tuning, Entrapment-Audited DIA/DDA Mass-Spectrometry Proteomics"
-version: "0.13.0"
+version: "0.14.0"
 date-released: "2026-12-26"
 license: Apache-2.0
 authors:

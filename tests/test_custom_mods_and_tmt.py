@@ -288,6 +288,16 @@ def test_aspn_and_argc_cleavage_and_decoy_symmetry() -> None:
     assert set().union(*sh_sets) == full_set
 
 
+def test_a_list_of_peptides_is_searched_as_it_stands() -> None:
+    """Enzyme `none`: no entry is cut or clipped, K and R inside count as missed cleavages, and decoys keep the last residue."""
+    seqs = ["MAGKELLR", "PEPTLDEK", "PEPTLDEKAAAGGR", "SHORTK", "A" * 36]
+    db = ext.build_digest_db([f"P{i}" for i in range(5)], seqs, 7, 35, 0, 3, False, False, False, 0, True, False, 2, [], [], 8)
+    made = db.get_sequences(list(range(db.n_pairs * 4)))
+    assert {s.replace("I", "L") for s in made[::4]} == {"MAGKELLR", "PEPTLDEK", "PEPTLDEKAAAGGR"}
+    assert sorted(db.target_forms()[1].tolist()) == [0, 1, 1]
+    assert all(made[4 * i + k][-1] == made[4 * i][-1] for i in range(db.n_pairs) for k in (1, 2, 3))
+
+
 def test_sharded_nonspecific_dda_end_to_end_matches_unsharded(tmp_path: Path, monkeypatch) -> None:
     """Streaming I/L-hash sharded nonspecific DDA must run cleanly end-to-end and match unsharded hits."""
     seqs = [
@@ -436,7 +446,7 @@ def test_semi_tryptic_occurrence_estimator_shards_dense_proteome(tmp_path, monke
     monkeypatch.setattr(ext, "build_digest_db", spy_build)
     monkeypatch.setattr(_eng, "_DDA_SHARD_OCC_THRESHOLD", 15_000)
     monkeypatch.setattr(_eng, "_DDA_SHARD_TARGET_OCC", 12_000.0)
-    _eng._search_dda_pipeline([tmp_path / "s.mzML"], fa, False, False, False, True, 0.01, 0.01, 1, None, first_run=run, enzyme="semi-tryptic")
+    _eng._search_dda_pipeline([tmp_path / "s.mzML"], fa, False, False, False, True, 0.01, 0.01, 1, None, at_hand=[run], enzyme="semi-tryptic")
     assert seen_n_shards and max(seen_n_shards) >= 2, f"Expected sharded semi-tryptic build (>=2 shards), got {seen_n_shards}"
 
 
@@ -480,7 +490,7 @@ def test_pooled_cross_shard_pass1_calibration_sparse_fasta(tmp_path, monkeypatch
     monkeypatch.setattr(_eng, "calibrate_dda_mass", spy_cal)
     monkeypatch.setattr(_eng, "_DDA_SHARD_OCC_THRESHOLD", 10)
     monkeypatch.setattr(_eng, "_DDA_SHARD_TARGET_OCC", 1000.0)
-    _eng._search_dda_pipeline([tmp_path / "syn.mzML"], fa, False, False, False, True, 0.01, 0.01, 1, None, first_run=run, enzyme="nonspecific")
+    _eng._search_dda_pipeline([tmp_path / "syn.mzML"], fa, False, False, False, True, 0.01, 0.01, 1, None, at_hand=[run], enzyme="nonspecific")
     # In 0.7.0 shard 0 alone had 0 hits for target_pep -> calibrate_dda_mass saw 0 hits; pooled Pass-1 sees >= 30!
     assert len(cal_n_hits) >= 1 and cal_n_hits[-1] >= 30, f"Expected pooled Pass-1 calibration >= 30 hits across shards, got {cal_n_hits}"
 

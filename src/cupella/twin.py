@@ -358,3 +358,48 @@ def ref_evidence(x: np.ndarray, right: np.ndarray, n_steps: int = 64) -> tuple[n
         if moved < 1e-9:
             break
     return Z @ w, penalty
+
+
+def ref_runs_prior(protein: Sequence[Sequence[float]], log_ratio: Sequence[Sequence[float]], searched: Sequence[Sequence[int]]) -> tuple[list[list[float]], list[float], list[float]]:
+    """Prior log odds of every precursor in every run, the grid of effects and their law.
+
+    A precursor with effect b is in run r with log odds protein[r] + b. What run r shows is then 1 - p + p * exp(log_ratio[r]) times as
+    likely as for a precursor that is not there. The prior in run r is the mean of p over the effects, given what all other runs show."""
+    n, runs = len(protein), len(protein[0])
+    reach = math.log(max(2, n))
+    size = math.ceil(4.0 * reach) + 1
+    effect = [-reach + 2.0 * reach * k / (size - 1) for k in range(size)]
+    law = [1.0 / size] * size
+
+    def chance(i: int, r: int, b: float) -> float:
+        return 1.0 / (1.0 + math.exp(-(protein[i][r] + b)))
+
+    def shown(i: int, b: float, leave: int | None = None) -> float:
+        out = 1.0
+        for r in range(runs):
+            if searched[i][r] and r != leave:
+                p = chance(i, r, b)
+                out *= 1.0 - p + p * math.exp(log_ratio[i][r])
+        return out
+
+    rows = [[shown(i, b) for b in effect] for i in range(n)]
+    for _ in range(1000):
+        sums = [0.0] * size
+        for row in rows:
+            total = sum(a * w for a, w in zip(row, law))
+            for k in range(size):
+                sums[k] += row[k] / total
+        new = [w * s / n for w, s in zip(law, sums)]
+        moved = sum(abs(a - b) for a, b in zip(new, law))
+        law = new
+        if moved < 1e-3:
+            break
+    out = []
+    for i in range(n):
+        line = []
+        for r in range(runs):
+            w = [a * shown(i, b, leave=r) for a, b in zip(law, effect)]
+            there = sum(a * chance(i, r, b) for a, b in zip(w, effect)) / sum(w)
+            line.append(math.log(there) - math.log1p(-there))
+        out.append(line)
+    return out, effect, law

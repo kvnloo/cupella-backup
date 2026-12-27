@@ -95,12 +95,13 @@ inline uint64_t fnv1a_64(std::string_view s) {
 // Poisson/binomial approximation for normalized [M0, M+1, M+2] relative intensities
 constexpr double AVERAGINE_MASS = 111.1254;
 constexpr double AVERAGINE_HEAVY = 4.9384 * 0.010815 + 1.3577 * 0.00368 + 7.7583 * 0.000115 + 0.0417 * 0.0076;
+constexpr double AVERAGINE_HEAVY_2 = 1.4773 * 0.00205 + 0.0417 * 0.0429;
 inline std::array<double, 3> averagine_envelope3(double neutral_mass) {
     double units = std::max(0.0, neutral_mass) / AVERAGINE_MASS;
     double lam = units * AVERAGINE_HEAVY;
     double p0 = std::exp(-lam);
     double p1 = p0 * lam;
-    double p2 = p0 * (0.5 * lam * lam + units * (1.4773 * 0.00205 + 0.0417 * 0.0429));
+    double p2 = p0 * (0.5 * lam * lam + units * AVERAGINE_HEAVY_2);
     double norm = std::sqrt(p0 * p0 + p1 * p1 + p2 * p2);
     if (norm <= 0.0) return {1.0, 0.0, 0.0};
     return {p0 / norm, p1 / norm, p2 / norm};
@@ -447,7 +448,12 @@ inline void visit_windows(const std::string& seq, int min_len, int max_len, int 
                           int enzyme_code, std::vector<size_t>& cuts, Add&& add_occ) {
     const size_t n = seq.size();
     if (n < static_cast<size_t>(min_len)) return;
-    if (enzyme_code == 5) {
+    if (enzyme_code == 8) {
+        // The entries are peptides as they stand; K or R inside still counts as a missed cleavage.
+        int inside = 0;
+        for (size_t i = 0; i + 1 < n; ++i) inside += (seq[i] == 'K' || seq[i] == 'R') && seq[i + 1] != 'P';
+        if (n <= static_cast<size_t>(max_len)) add_occ(0, n, static_cast<uint8_t>(std::min(254, inside)));
+    } else if (enzyme_code == 5) {
         // Non-specific / HLA-I immunopeptidomics: all contiguous windows [min_len, max_len]
         for (size_t s0 = 0; s0 + static_cast<size_t>(min_len) <= n; ++s0) {
             const size_t lim = std::min(n, s0 + static_cast<size_t>(max_len));
