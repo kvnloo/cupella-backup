@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproducible benchmark runner for CUPELLA 0.14.0 (zero hardcoded paths).
+"""Reproducible benchmark runner for CUPELLA 0.15.0 (zero hardcoded paths).
 
 Expects a data directory prepared from public PRIDE accessions (PXD002099, PXD007058,
 PXD028735, PXD005573) and UniProt reviewed proteomes (Human UP000005640, Yeast UP000002311,

@@ -2,6 +2,17 @@
 
 All notable changes to CUPELLA are documented in this file.
 
+## [0.15.0] - 2026-12-27
+
+### Added
+- **BLOSUM62 1- and 2-substitution near-copy screening (`relatives.py`, `relatives.hpp`):** Weighs DDA peptide matches against 1- and 2-residue substitutions admitted by the precursor mass using published BLOSUM62 scores, a finite-sample Sanov binomial KL guard (`_SANOV_CUT = -2 * log(0.01)`), monotone bisection for the exchanged fraction, and sigmoid-damped conditional doubt. Cuts non-fully-tryptic absent-species disjoint PSMs by **51.3%** on HeLa vs *Arabidopsis* (`310 -> 151`), **67.0%** on human vs budding yeast (`403 -> 133`), and **64.3%** on human vs *S. pombe* (`373 -> 133`), while holding `human_vs_ecoli` at `0 -> 0` and staying at `0.0` false exchange fraction across all 11 open DDA runs. *(Tradeoffs: `ecoli_vs_human` disjoint PSMs moved `138 -> 340` [`0 -> 0` PGs] and `ttof_vs_yeast` moved `153 -> 158` where Sanov KL kept `exch = 0.0`.)*
+- **C++20 3-fold isotonic target-law competition (`target_law.hpp`, `fdr.py`):** Replaces the Python competition fitter with a deterministic 64-part OpenMP C++20 `TargetJudge` with finite/bounded score guards, lifting 1%-FDR PSMs on **all 11 open DDA runs (+0.34% to +5.76%)** — led by TripleTOF (`ttof_guot026 +5.76%`, `ttof_petrik005 +3.10%`, `ttof_guot002 +2.16%`, `ttof_plasma008 +1.68%`, verified DDA by CUPELLA's acquisition-mode detector), gaining protein groups on 10 of 11 runs while HYE moves `7,074 -> 7,071` (`-3`). Entrapment PSMs rise from 800 to 1,041 (+30%) over the 11 runs while all accepted PSMs rise 1.1%; the PSM error rises in 10 of 11 runs, to at most 1.07%, and the peptide error in 9 of 11, to at most 0.81%.
+- **Two-look direct DIA, 3-fold OOF Round-0 RT & uncapped empirical library training (`engine.py`, `own_library.py`):** Adds strictly 3-fold out-of-fold Round-0 direct-DIA RT calibration (`_OOFDiaRTModel`), 1%-FDR pilot RT windowing with `ms2_sig_wide` ratchet protection, uncapped empirical library model training, and immediate `give_back_memory()` release after `cal_schedule`, `pilot`, and Look 1. Lifts single-run low-input timsTOF (`low_input_tims1`) by **+54.1% precursors (`5,160 -> 7,950`) and +33.0% protein groups (`1,252 -> 1,665`)** at **1.57x faster runtime and -2.60 GiB peak RAM**, speeds up 2-run low-input timsTOF (`low_input_tims2`) by **1.43x** with **-8.11 GiB peak RAM** (`+4.9%` total precursors, `+72` PGs; 2-run complete precursors `6,966 -> 6,901`), cuts plasma library-free RAM by **-1.73 GiB (`1.12x` faster)**, lifts DIAphos 1%-FLR sites (`1,497 -> 1,507`, eFDP `1.53% -> 1.02%`) and PXD007058 pool2 sites (`+16`, `3.8x` faster), and raises precursors on `12 / 13` library-free DIA benchmarks (`10 / 13` raising both precursors and protein groups).
+
+### Fixed
+- Hardened `relatives.hpp` against `I`/`L` mismatch, non-ASCII residue indices, unsorted or non-finite fragment m/z inputs, and extreme mass-shift overflows.
+- Cleaned `_odds_without_a_law` docstring in `engine.py` and strengthened shifted-MS1 regression tests in `tests/test_v014_fixes.py`.
+
 ## [0.14.0] - 2026-12-26
 
 ### Added

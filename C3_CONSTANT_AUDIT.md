@@ -1,13 +1,13 @@
-# CUPELLA 0.14.0 — Constant-Cliff Audit (`C3`)
+# CUPELLA 0.15.0 — Constant-Cliff Audit (`C3`)
 
-CUPELLA exposes zero user-facing tuning knobs, though it is not literally constant-free. Audited on `src_sha256 = f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37` (`HEAD:src = 4836c729e6ca2073857ccee5018e3d49c4f7e5f0`, 47 files under `src/`).
+CUPELLA exposes zero user-facing tuning knobs, though it is not literally constant-free. Audited on `src_sha256 = 5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f` (`HEAD:src = 90d123277b902aeeac39baf86aeefce396949b4d`, 50 files under `src/`).
 
 ## 1. Literal Inventory & Canonicalization Summary
-- **Python uppercase named constants:** 135 all-scope uppercase assignment targets (107 module-level uppercase targets, including tuple-unpacked names, across 18 files in `src/cupella/*.py`)
+- **Python uppercase named constants:** 136 all-scope uppercase assignment targets (112 module-level uppercase targets, including tuple-unpacked names, across 19 files in `src/cupella/*.py`)
 - **Retired in 0.8.0 (8 of 9 formerly open constants):**
-  1. `pre_tol` multiplier (`6.0`, formerly `CLIFF/HEURISTIC`) — replaced by Grenander-PAVA tail boundary `det_linalg::grenander_precursor_tol` (`src/cupella/_core/rt_net.hpp:1128`, bound at `src/cupella/_core/bindings.cpp:2204`, called at `src/cupella/calibration.py:186`, clamped to 4–40 ppm with `<20`-match parametric fallback, `0.5x/2x` flat `<= 0.82%`).
+  1. `pre_tol` multiplier (`6.0`, formerly `CLIFF/HEURISTIC`) — replaced by Grenander-PAVA tail boundary `det_linalg::grenander_precursor_tol` (`src/cupella/_core/rt_net.hpp:1128`, bound at `src/cupella/_core/bindings.cpp:2264`, called at `src/cupella/calibration.py:186`, clamped to 4–40 ppm with `<20`-match parametric fallback, `0.5x/2x` flat `<= 0.82%`).
   2. `a4_min_unclaimed = 2` (formerly `CLIFF/HEURISTIC`) — replaced by zero-constant continuous `u*(2-u)` unclaimed-cosine weighting (`src/cupella/_core/dia_core.hpp`).
-  3. All 6 formerly open DIA seed-path constants (`rt_w_rank = 1.5`, `rt_clip = 12.0`, `n_anch_thr = 40`, `n_pos_thr = 30`, `n_min_pos = 15`, `n_min_neg = 50`) — retired via Sanov-KL / variance-matched Multi-Knockoff+ seeding (`src/cupella/engine.py:2220`) and empirical-Bayes DIA calibration.
+  3. All 6 formerly open DIA seed-path constants (`rt_w_rank = 1.5`, `rt_clip = 12.0`, `n_anch_thr = 40`, `n_pos_thr = 30`, `n_min_pos = 15`, `n_min_neg = 50`) — retired via Sanov-KL / variance-matched Multi-Knockoff+ seeding (`src/cupella/engine.py:2237`) and empirical-Bayes DIA calibration.
 - **Retired in 0.12.0 (final 1 of the 9 original constant cliffs -> `0 / 9` original DIA/DDA cliffs remaining):**
   4. `ms2_tol` Student-t `df = 4` (`src/cupella/engine.py`) — flattened from `-8.12% / -7.37%` (measured in `0.5.0`) down to `-1.52% / -1.42%` (`20,517 / 20,834 / 20,539` precursors) on archived `0.12.0` SWATH library DIA (and `-1.18% / -0.57%` on pre-final `v0.12.0-dev` SWATH library-free) by unified 64-step non-parametric evidence tables (`evidence_core.hpp`).
 - **Original DIA/DDA constant cliffs remaining: 0 / 9.** One separately tracked sparse-TMT data-sufficiency guard (`_ENOUGH = 50` in `src/cupella/isobaric.py`, 0 change on full runs at `25/100`) remains documented below.
@@ -23,10 +23,10 @@ CUPELLA exposes zero user-facing tuning knobs, though it is not literally consta
 
 | Name | Location | Value | Class | `0.5x / 2x` Sweep / Justification |
 |---|---|---:|---|---|
-| `rt_slope` (fallback RT scale) | `src/cupella/engine.py:3476`, `src/cupella/runs.py:254` | 1.0277 | `HARMLESS_FLAT` | `-0.3%` on *E. coli* LIB across `0.5x / 2x`. |
-| Decoy-only competition cut (`med + 1.5 * MAD`) | `src/cupella/engine.py:383` | 1.5 (guard `n >= 50`) | `HARMLESS_FLAT` | `0.0%` diff on *E. coli* LIB at `0.75` and `3.0`; decoy-only prevents enriched-window disablement. |
-| Lowered tree-model gates (`outer`, `inner`, `new`) | `src/cupella/engine.py:2443`, `:2561` | 50 / 30 (retired legacy 40/100, 20/50, 40 in 0.12.0) | `HARMLESS_FLAT` | `0.0%` diff on *E. coli* LIB vs. legacy 200/500, 100/250, 200; enables sparse-run rescoring. |
-| Exact-mass positional-isomer m/z bin | `src/cupella/engine.py:336` | 0.01 Th (`rint(pmz*100)`) | `DERIVED` | Absorbs float32 library rounding while staying 25x–400x below Deamidation / `Ox@M` / `Phospho` mass shifts; exact sequence preserves `I`/`L` ortholog competition. |
+| `rt_slope` (fallback RT scale) | `src/cupella/engine.py:3551`, `src/cupella/runs.py:254` | 1.0277 | `HARMLESS_FLAT` | `-0.3%` on *E. coli* LIB across `0.5x / 2x`. |
+| Decoy-only competition cut (`med + 1.5 * MAD`) | `src/cupella/engine.py:385` | 1.5 (guard `n >= 50`) | `HARMLESS_FLAT` | `0.0%` diff on *E. coli* LIB at `0.75` and `3.0`; decoy-only prevents enriched-window disablement. |
+| Lowered tree-model gates (`outer`, `inner`, `new`) | `src/cupella/engine.py:2460`, `:2578` | 50 / 30 (retired legacy 40/100, 20/50, 40 in 0.12.0) | `HARMLESS_FLAT` | `0.0%` diff on *E. coli* LIB vs. legacy 200/500, 100/250, 200; enables sparse-run rescoring. |
+| Exact-mass positional-isomer m/z bin | `src/cupella/engine.py:338` | 0.01 Th (`rint(pmz*100)`) | `DERIVED` | Absorbs float32 library rounding while staying 25x–400x below Deamidation / `Ox@M` / `Phospho` mass shifts; exact sequence preserves `I`/`L` ortholog competition. |
 | Per-mod subgroup MK+ floor (`m=3`, `q<=0.01`) | `src/cupella/fdr.py:14` | `T >= 34` | `DERIVED` | Exact arithmetic of Barber-Candès `(1+D)/(3*T) <= 0.01`. |
 | DDA unmix & spectrum-model constants (4) | `src/cupella/_core/unmix.hpp:1`, `src/cupella/_core/spectrum_model.hpp:56` | `0.7`, etc. | `HARMLESS_FLAT` | All 4 swept `0.5x / 2x` -> `<= 1.03%`. |
 | `det_grenander_precursor_tol` clamp & fallback | `src/cupella/calibration.py:186` | `4–40 ppm`, `n < 20` | `INFRA/GUARD` | Safety clamp and low-count parametric fallback around Grenander-PAVA tail boundary. |
@@ -39,12 +39,12 @@ CUPELLA exposes zero user-facing tuning knobs, though it is not literally consta
 | Site-model peak-density window (`kHalfWindow`) | `src/cupella/_core/site_model.hpp:32` | `50.0 m/z` | `HARMLESS_FLAT` | `25 / 100` gives `2.13% / 2.06%` wrong and `4,653 / 4,650` sites (base `2.02%`, `4,650`). |
 | Site-model intensity spread pseudo-peaks (`spread_`) | `src/cupella/_core/site_model.hpp:189` | `5.0` | `HARMLESS_FLAT` | `2.5 / 10` gives `2.02% / 2.02%` wrong and `4,650 / 4,651` sites (base `2.02%`, `4,650`). |
 | Site-model training caps (`_TRAINING_MATCHES`, `_MOST_PLACEMENTS`) | `src/cupella/ptm.py:27`, `:29` | `2000 / 512 / 2048` | `INFRA/GUARD` | Memory/runtime bounds on combinatorial phospho isomer enumeration (`ptm.py:27-29`). |
-| Library-free direct fragment-tol multipliers | `src/cupella/own_library.py:69`, `:71` | `4.5` (ppm), `3.5` (Da) | `UNSWEPT` | Inherited sigma multipliers for direct-search calibration (`[10, 45]` ppm / `[0.30, 0.65]` Da); unswept. |
+| Library-free direct fragment-tol multipliers | `src/cupella/own_library.py:71`, `:73` | `4.5` (ppm), `3.5` (Da) | `UNSWEPT` | Inherited sigma multipliers for direct-search calibration (`[10, 45]` ppm / `[0.30, 0.65]` Da); unswept. |
 | `kDisplacement` / `other_windows` (displaced decoy shifts) | `src/cupella/_core/chemistry.hpp:136`, `src/cupella/own_library.py` | `5, -5, -6` teeth of `1.0005 Da` | `HARMLESS_FLAT` | Comb is averagine spacing; `3, -3, -4` and `10, -10, -11` teeth give *E. coli* precursors `11,905 -> 12,000` and `12,034`, false `Ox@M` in simulated runs unchanged. |
-| Second-look fold sufficiency gate | `src/cupella/own_library.py:201` | `100` targets & `100` decoys per fold | `DATA_SUFFICIENCY_GUARD` | `50` and `200`: same calls in simulated runs. |
-| `_LOOK_ROWS` (second-look row cap) | `src/cupella/own_library.py:28` | `600,000` | `INFRA/GUARD` | Memory cap on modified matches entering the second look. |
-| Per-kind 5% training error guard | `src/cupella/engine.py:2831` | `0.05` (`q <= 0.01` global, `<= 0.05` per kind) | `UNSWEPT` | Data-sufficiency / calibration guard preventing any modified kind above 5% error from entering library-free model training; unswept in 0.10.0. |
-| Median-decoy admission bar | `src/cupella/engine.py:2842` | `median(decoy scores)` | `UNSWEPT` | Keeps library-free candidate forms at or above the run's median decoy score; unswept in 0.10.0. |
+| Second-look fold sufficiency gate | `src/cupella/own_library.py:207` | `100` targets & `100` decoys per fold | `DATA_SUFFICIENCY_GUARD` | `50` and `200`: same calls in simulated runs. |
+| `_LOOK_ROWS` (second-look row cap) | `src/cupella/own_library.py:30` | `600,000` | `INFRA/GUARD` | Memory cap on modified matches entering the second look. |
+| Per-kind 5% training error guard | `src/cupella/engine.py:2857` | `0.05` (`q <= 0.01` global, `<= 0.05` per kind) | `UNSWEPT` | Data-sufficiency / calibration guard preventing any modified kind above 5% error from entering library-free model training; unswept in 0.10.0. |
+| Median-decoy admission bar | `src/cupella/engine.py:2878` | `median(decoy scores)` | `UNSWEPT` | Keeps library-free candidate forms at or above the run's median decoy score; unswept in 0.10.0. |
 | `SpecConvModel` min train/val peptides | `src/cupella/_core/spec_net.hpp:567` | `200 / 40` | `UNSWEPT` | Minimum training/validation peptides to fit C++20 intensity network. |
 | `RtConvModel` min train/val peptides | `src/cupella/_core/rt_net.hpp:588` | `256 / 32` | `UNSWEPT` | Minimum training/validation peptides to fit C++20 RT network. |
 | `DigestPartitions` & `score_dia_window_indexed` | `src/cupella/_core/chemistry.hpp:433`, `src/cupella/_core/dia_core.hpp:2791` | `0` algorithmic constants | `INFRA/TILE` | Bit-exact sharded digest and per-window DIA extraction (0 output change). |
@@ -126,8 +126,8 @@ Reference 1x baselines — `[0.3.1]`: DDA 2 fmol 8,644/38 PSMs, *E. coli* 6-frag
 | `rdev_clip` | `src/cupella/_core/dia_core.hpp` | 10.0 | `[0.4.0]` e6: 5 9,919 (+0.37%), 20 9,874 (-0.08%); Mouse: 5 70,168 (+0.05%), 20 70,197 (+0.09%) | `HARMLESS_FLAT` | Log-ratio excess/deficit/skew clamp |
 | `sa_gap_clip` | `src/cupella/_core/dia_core.hpp` | 20.0 | `[0.4.0]` e6: 10 9,850 (-0.32%), 40 9,969 (+0.88%); Mouse: 10 70,301 (+0.24%), 40 70,225 (+0.13%) | `HARMLESS_FLAT` | Same-apex score-gap clamp |
 | `tail_cap_mult` | `src/cupella/engine.py` | 16.0 | `[0.4.0]` e6: 8/32 9,882 (0.00%); Mouse: 8 70,220 (+0.13%), 32 70,131 (0.00%); SWATH: 8 15,042 (+1.32%), 32 14,846 (0.00%) | `HARMLESS_FLAT` | Caps 1% gross RT outliers (also lines 1581, 1584) |
-| `ms2_tol t4 df` | `src/cupella/engine.py:3147` | 4 (`p0=3/8`) | `[0.5.0]` e6: df=2 9,881 (-1.38%), df=4 10,019, df=8 9,722 (-2.96%), noclip 10,019 (0.00%); SWATH: df=2 13,762 (-8.12%), df=4 14,979, df=8 13,875 (-7.37%), noclip 14,979 (0.00%) | `CLIFF/HEURISTIC` | **OPEN (2/9)** — `df=2/8` exceeds 2%; outer clip non-binding |
-| `tmt_tol_da_cap` | `src/cupella/_core/bindings.cpp:1689` | 0.0025 Da | Physical half-gap of 6.32 mDa TMT10/TMTpro N/C doublet (`< 3.16 mDa`) | `DERIVED` | Exact isotopologue separation bound |
+| `ms2_tol t4 df` | `src/cupella/engine.py:3182` | 4 (`p0=3/8`) | `[0.5.0]` e6: df=2 9,881 (-1.38%), df=4 10,019, df=8 9,722 (-2.96%), noclip 10,019 (0.00%); SWATH: df=2 13,762 (-8.12%), df=4 14,979, df=8 13,875 (-7.37%), noclip 14,979 (0.00%) | `CLIFF/HEURISTIC` | **OPEN (2/9)** — `df=2/8` exceeds 2%; outer clip non-binding |
+| `tmt_tol_da_cap` | `src/cupella/_core/bindings.cpp:1696` | 0.0025 Da | Physical half-gap of 6.32 mDa TMT10/TMTpro N/C doublet (`< 3.16 mDa`) | `DERIVED` | Exact isotopologue separation bound |
 | `a4_min_unclaimed` | `src/cupella/engine.py` | 2 | `[0.6.0]` e6: 1 -> 10,106 (+0.77%), 2 -> 10,029, 3 -> 9,707 (-3.21%); SWATH: 1 -> 15,126 (+0.15%), 3 -> 15,092 (-0.07%) | `CLIFF/HEURISTIC` | **OPEN (3/9)** — newly swept in 0.6.0 (`minu=3` exceeds 2% on e6) |
 | `a4_sc_cut_mad` | `src/cupella/engine.py` | 1.5 | `[0.6.0]` e6: 0.75 -> 10,029 (+0.00%), 3.0 -> 10,029 (+0.00%) | `HARMLESS_FLAT` | Closed (`0.00%` across 4x range) |
 | `hgb_l2_reg` | `src/cupella/engine.py` | 10.0 | `[0.6.0]` e6: 5 -> 10,015 (-0.14%), 20 -> 9,991 (-0.38%); SWATH: 5 -> 14,997 (-0.70%), 20 -> 15,129 (+0.17%) | `HARMLESS_FLAT` | Closed (<= 0.70% across 4x range) |
@@ -227,7 +227,9 @@ Because every DIA feature column (including fragment mass-error features) now en
 | `src/cupella/runs.py` `_SURE` | `0.01` | `0.005` (`0.5x`) / `0.02` (`2x`) | `53,299` (`-0.22%`) / `53,047` (`-0.70%`) | `8,002` / `8,002` | `HARMLESS_FLAT` |
 | `src/cupella/runs.py` `_LIKELY` | `0.05` | `0.025` (`0.5x`) / `0.10` (`2x`) | `53,419` (`+0.00%`) / `53,419` (`+0.00%`) | `8,002` / `8,002` | `HARMLESS_FLAT` |
 | `src/cupella/runs.py` `_KNOWN` | `0.02` | `0.01` (`0.5x`) / `0.04` (`2x`) | `53,412` (`-0.01%`) / `53,400` (`-0.04%`) | `8,002` / `8,002` | `HARMLESS_FLAT` |
-| `src/cupella/runs.py` `_VOUCHED` | `(0.9, 0.99)` | `(0.80, 0.95)` / `(0.95, 0.995)` | `53,429` (`+0.02%`) / `53,381` (`-0.07%`) | `8,002` / `8,002` | `HARMLESS_FLAT` |
+| `src/cupella/runs.py` `_VOUCHED` | `(0.9, 0.99)` | `(0.80, 0.95)` / `(0.95, 0.995)` | `53,429` (`+0.02%`) / `53,381` (`-0.07%`) | `8,002` / `8,002` | `ACTIVE_MODERATE` |
+
+*Classification note:* Across the 100-fold `_USUAL` sweep (`0.001..0.1`), total accepted PSMs move by `<= 1.9%` (`0.00%` on same-species `orb_human01`), while absent-peptide disjoint PSMs move up to `14%` (`133 -> 152` on `human_vs_yeast`) and remain `51%–67%` below `0.14.0` at every tested value from `0.1%` to `10%`.
 
 ### Complete Inventory of New `0.14.0` Numeric Literals (`runs.py`, `runs_core.hpp`, `survey.py`, `survey_core.hpp`, `prior_core.hpp`)
 
@@ -245,3 +247,33 @@ Because every DIA feature column (including fragment mass-error features) now en
 | `src/cupella/survey.py` math literals | `0.01`, `0.5`, `2.0`, `8.0` | `DERIVED` / `INFRA/GUARD` | Relative width-convergence tolerance (`abs(width / last - 1.0) < 0.01`, `survey.py:105`), midpoint tolerance guard (`0.5`), `2*sqrt(n)` significance excess (`2.0`), and Gaussian FWHM factor (`sqrt(8.0 * ln(2))`, `survey.py:103`). |
 | `src/cupella/_core/survey_core.hpp` literals | `2.35482`, `3.0`, `0.01`, `0.1`, `18`, `24`, `64`, `65536`, `1e-6`, `1e-9`, `1e6` | `DERIVED` / `INFRA/TILE` | `2*sqrt(2*ln(2)) = 2.35482` Gaussian FWHM factor, missing-isotope sentinel (`3.0`), single-peak `log_gap` (`0.01`), 10%-of-apex peak descent boundary (`0.1 * top`, `survey_core.hpp:207-208`), 24-feature packed survey row, `peak_shape` default half-width cap (`65536`, `survey_core.hpp:148`), ppm scaling (`1e6`), numerical tolerances. |
 | `src/cupella/engine.py` `>= 32` | `32` | `INFRA/GUARD` | Minimum 1% Sanov-KL target count matching `MatchOdds` 3-fold floor (`prior.py:179`) before fitting `MatchOdds` on unrescored (`used_rescoring == False`) runs. |
+
+
+## New Constants Audited in `0.15.0` (`HEAD:src = 90d123277b902aeeac39baf86aeefce396949b4d`, `src_sha256 = 5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f`, `50` files under `src/`)
+
+### Measured `100x` Perturbation Sweep of `_USUAL` (`0.001..0.1`) Across Same-Species and Active Wrong-Species DDA Runs
+
+| `_USUAL` Value | `orb_human01` PSMs (`exch`) | `human_vs_ecoli` Disjoint | `human_vs_yeast` Disjoint (`exch`) | `human_vs_pombe` Disjoint (`exch`) | `hela_vs_arabidopsis` Disjoint (`exch`) | Classification |
+|---:|---:|---:|---:|---:|---:|---|
+| `0.001` (`0.1x`) | `173,094` (`0.0000`) | `0` | `139` (`0.0586`) | `140` (`0.0310`) | `151` (`0.0561`) | `ACTIVE_MODERATE` |
+| `0.003` (`0.3x`) | `173,094` (`0.0000`) | `0` | `134` (`0.0600`) | `141` (`0.0373`) | `148` (`0.0562`) | `ACTIVE_MODERATE` |
+| `0.01` (`1x`, default) | `173,094` (`0.0000`) | `0` | `133` (`0.0615`) | `133` (`0.0383`) | `151` (`0.0562`) | `ACTIVE_MODERATE` |
+| `0.03` (`3x`) | `173,094` (`0.0000`) | `0` | `152` (`0.0619`) | `134` (`0.0374`) | `143` (`0.0575`) | `ACTIVE_MODERATE` |
+| `0.1` (`10x`) | `173,094` (`0.0000`) | `0` | `131` (`0.0615`) | `142` (`0.0370`) | `143` (`0.0575`) | `HARMLESS_FLAT` |
+
+### Complete Inventory of All New Literals Added in `0.15.0`
+
+| File & Literal | Value | Classification | Role |
+|---|---|---|---|
+| `src/cupella/relatives.py:27` `_TEACHERS` | `2000` | `INFRA/GUARD` | Maximum confident matches used to fit fragment-observation rates. |
+| `src/cupella/relatives.py:28` `_COMPARED` | `20_000` | `INFRA/GUARD` | Maximum matches weighed against 1- and 2-substitution relatives per run. |
+| `src/cupella/relatives.py:29` `_ROUNDS` | `100` | `INFRA/GUARD` | Upper bound on fixed-point updates of relative exchange shares. |
+| `src/cupella/relatives.py:30` `_USUAL` | `0.01` | `ACTIVE_MODERATE` | Prior residue divergence weighting 1 vs 2 substitutions (`0.00%` move on same-species runs, `<= 1.9%` total PSM move on wrong-species runs; absent-peptide counts move up to `14%` [`133 -> 152` on yeast] while remaining `51%–67%` below `0.14.0` across `0.1%–10%`). |
+| `src/cupella/relatives.py:31` `_SANOV_CUT` | `-2 * log(0.01)` | `DERIVED` | Finite-sample Sanov binomial KL bound at `p0 = 0.5`, `alpha = 0.01`. |
+| `src/cupella/relatives.py:50` | `>= 20`, `0.05` | `INFRA/GUARD` | Minimum confident matches before calling `fit_error_core`, else fallback chance prior `0.05`. |
+| `src/cupella/relatives.py:124`, `:140`, `:144` | `52`, `0.01`, `0.5` | `INFRA/GUARD` | IEEE-754 float64 bisection step budget (`52`), initial deamidation rate (`0.01`), and upper exchange/deamidation probability cap (`0.5`). |
+| `src/cupella/engine.py:3396`, `:3403` | `7.0`, `>= 20` | `INFRA/GUARD` | Round-0 direct-DIA retention-time window width in sigmas (`n_sig_rt = 7.0`, was `0.0` in 0.14.0) and minimum Round-0 anchors (`>= 20`) to fit `_OOFDiaRTModel`. |
+| `src/cupella/_core/relatives.hpp:28` `kCarbonMonoxide` | `27.99491462` | `DERIVED` | Exact monoisotopic mass of CO (`b` -> `a` ion loss). |
+| `src/cupella/_core/relatives.hpp:48` `kScore`, `:59` `kFrequency` | BLOSUM62 / UniProt | `DERIVED` | Published BLOSUM62 substitution scores and background amino-acid frequencies. |
+| `src/cupella/_core/relatives.hpp:88`, `:90`, `:337`, `:350`, `:399` | `27`, `1e-9`, `0.99`, `1e6` | `INFRA/GUARD` | 27-slot ASCII lookup (`'A'..'Z'` + sentinel), chance probability clamp (`[1e-9, 0.99]`), and finite m/z-span / mass-shift overflow guards (`1e6`). |
+| `src/cupella/_core/target_law.hpp:48`, `:59`, `:89`, `:98`, `:132`, `:151`, `:160`, `:161`, `:219`, `:255`, `:285` | `1e30`, `kParts = 64`, `kTogether = 32`, `1e-9`, `1e-12` | `INFRA/TILE` | Non-finite/overflow score clamps (`1e30`), deterministic 64-part OpenMP reduction, 32-row SIMD tile width, and Newton/Hessian damping floors (`1e-9`, `1e-12`). |

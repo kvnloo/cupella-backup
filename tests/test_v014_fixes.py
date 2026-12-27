@@ -432,10 +432,11 @@ def test_survey_learn_shifted_ms1_25ppm_and_untraced_error_masking() -> None:
     n_scans = 30
     rts = np.linspace(1.0, 15.0, n_scans, dtype=np.float64)
     # True MS1 peaks systematically shifted by +25 ppm (outside +/- 20 ppm centered at 0!)
+    # Include decoy-like 0 ppm background peaks alongside +25 ppm true peaks so ignoring shift_ppm fails!
     m0 = 500.0 * (1.0 + 25e-6)
-    mzs = np.tile(np.array([m0, m0 + 0.5016, m0 + 1.0033], dtype=np.float64), n_scans)
-    ints = np.tile(np.array([5000.0, 2500.0, 1000.0], dtype=np.float32), n_scans)
-    offs = np.arange(0, 3 * (n_scans + 1), 3, dtype=np.int64)
+    mzs = np.tile(np.array([500.0, m0, m0 + 0.5016, m0 + 1.0033], dtype=np.float64), n_scans)
+    ints = np.tile(np.array([500.0, 5000.0, 2500.0, 1000.0], dtype=np.float32), n_scans)
+    offs = np.arange(0, 4 * (n_scans + 1), 4, dtype=np.int64)
     run = ext.from_arrays(
         offsets=offs, mz=mzs, intensity=ints,
         scan_num=np.arange(1, n_scans + 1, dtype=np.int32), ms_level=np.ones(n_scans, dtype=np.int32),
@@ -446,7 +447,7 @@ def test_survey_learn_shifted_ms1_25ppm_and_untraced_error_masking() -> None:
                                         np.full(25, np.nan, dtype=np.float32), np.linspace(2.0, 14.0, 25), 15.0, 25.0))
     assert errs.size >= 25 and abs(float(np.median(errs)) - 25.0) < 0.5, f"Shifted survey_errors failed: {errs[:5]}"
     known = Precursors(np.full(25, 500.0), np.full(25, 2, dtype=np.int32), np.full(25, np.nan, dtype=np.float32))
-    sv = Survey(run, 25.0, 15.0, 1)
+    sv = Survey(run, 22.0, 15.0, 1)
     sv.learn(known, np.linspace(2.0, 14.0, 25))
     assert abs(sv.shift - 25.0) < 1.0, f"Survey.learn lost +25 ppm shift: {sv.shift}"
 

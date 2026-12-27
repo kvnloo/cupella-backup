@@ -14,6 +14,7 @@ import dataclasses
 from typing import Any
 
 import numpy as np
+import pandas as pd
 
 from . import _cupella_ext as ext
 from .calibration import MassCalibration, OofRtModel, calibrate_dda_mass, estimate_precursor_tolerance, fit_error_core
@@ -255,7 +256,7 @@ def form_keys(pair: np.ndarray, rank: np.ndarray, pos: np.ndarray, kind: np.ndar
 
 
 class DirectEvidence:
-    """Envelopes that the peptide forms of library entries won in the direct search, sorted by form and time.
+    """Envelopes that the peptide forms of library entries won in the direct search, sorted by form and time, and when those elute that it is sure of.
 
     `columns` gives three direct-search measures for candidate peaks of entries: best score won near the apex, log(1 + number won
     there), and best score won elsewhere, plus any pair-symmetric form indicators (`form_meta`). They speak for the form, at
@@ -265,18 +266,31 @@ class DirectEvidence:
     _MAX_TICK = (1 << 26) - 1
 
     @staticmethod
-    def forms_of(keys: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """The peptide forms of library entries, and the form of every entry; the same for all runs."""
-        forms, form = np.unique(keys.astype(np.int64) >> 3, return_inverse=True)
-        return forms, form.astype(np.int32)
+    def forms_of(keys: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """The peptide forms of library entries, the first entry of every form, and the form of every entry; the same for all runs."""
+        forms, first, form = np.unique(keys.astype(np.int64) >> 3, return_index=True, return_inverse=True)
+        return forms, first, form.astype(np.int32)
 
-    def __init__(self, entries: tuple[np.ndarray, np.ndarray], won_key: np.ndarray, minute: np.ndarray, score: np.ndarray, form_meta: np.ndarray | None = None) -> None:
+    def __init__(
+        self, entries: tuple[np.ndarray, np.ndarray, np.ndarray], won_key: np.ndarray, minute: np.ndarray, score: np.ndarray,
+        found: pd.DataFrame | None = None, form_meta: np.ndarray | None = None,
+    ) -> None:
         self.form_meta = form_meta
         self.nothing = float(score.min()) if score.size else 0.0
-        (forms, self.form), won = entries, won_key.astype(np.int64) >> 3
-        at = np.minimum(np.searchsorted(forms, won), max(0, forms.size - 1))
-        known = forms[at] == won if forms.size else np.zeros(won.size, dtype=bool)
+        forms, first, self.form = entries
+
+        def place(key: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+            form = key.astype(np.int64) >> 3
+            at = np.minimum(np.searchsorted(forms, form), max(0, forms.size - 1))
+            return at, forms[at] == form if forms.size else np.zeros(form.size, dtype=bool)
+
+        at, known = place(won_key)
         self.won = self._sorted(at[known], minute[known], score[known])
+        # Entries of the forms that this search is sure of, and their minutes.
+        self.sure, self.sure_minute = np.zeros(0, dtype=np.int64), np.zeros(0)
+        if found is not None:
+            at, known = place(found["key"].to_numpy())
+            self.sure, self.sure_minute = first[at[known]], found["rt_min"].to_numpy(dtype=np.float64)[known]
 
     def _ticks(self, minute: np.ndarray) -> np.ndarray:
         return np.clip(np.rint(np.nan_to_num(minute, nan=0.0).astype(np.float64) * self.TICKS).astype(np.int64), 0, self._MAX_TICK)

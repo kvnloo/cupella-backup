@@ -13,12 +13,14 @@
 #include "rt_net.hpp"
 #include "spectrum_model.hpp"
 #include "site_model.hpp"
+#include "relatives.hpp"
 #include "text_core.hpp"
 #include "prior_core.hpp"
 #include "runs_core.hpp"
 #include "survey_core.hpp"
 #include "protein_core.hpp"
 #include "unmix.hpp"
+#include "target_law.hpp"
 #include "isobaric.hpp"
 #include "dia_core.hpp"
 #include "evidence_core.hpp"
@@ -1221,6 +1223,11 @@ struct SpectrumModels {
     FragmentTolerance tol;
     double mz_lo = 0.0, mz_hi = 0.0;
 
+    void check_matches(const SpectraRun& run, const MatchBatch& b, const ArrC<int32_t>& fold, const Unmixed* unmixed) const {
+        if (fold.size() != b.n) throw std::invalid_argument("matches: one fold per match");
+        if (unmixed != nullptr && unmixed->claimed.size() != run.mz.size()) throw std::invalid_argument("matches: unmixed claims do not match run peak count");
+        for (py::ssize_t i = 0; i < fold.size(); ++i) if (fold.at(i) < 0 || fold.at(i) >= static_cast<int32_t>(folds.size())) throw std::out_of_range("matches: unknown fold");
+    }
     void check_sites(const SpectraRun& run, const MatchBatch& b, const ArrC<int32_t>& k, const ArrC<int32_t>& fold, const Unmixed* unmixed, int64_t limit) const {
         if (k.size() != b.n || fold.size() != b.n) throw std::invalid_argument("sites: column lengths differ");
         if (limit < 1) throw std::invalid_argument("sites: limit must be positive");
@@ -1529,7 +1536,7 @@ PYBIND11_MODULE(_cupella_ext, m) {
             return py::make_tuple(signature, missed);
         })
         // Places of all forms, of targets and of decoys, with one of the given signatures (in ascending order).
-        .def("places_of", [](const DigestDB& db, const ArrC<int64_t>& signatures, int n_threads) {
+        .def("places_of", [](const DigestDB& db, const ArrC<int64_t>& signatures, [[maybe_unused]] int n_threads) {
             const int64_t *const wanted = signatures.data(), n_wanted = signatures.size(), n = static_cast<int64_t>(db.forms.size()), n_pairs = db.n_pairs;
             if (!std::is_sorted(wanted, wanted + n_wanted)) throw std::invalid_argument("places_of: signatures must be in ascending order");
             std::vector<int64_t> places;
@@ -2122,6 +2129,59 @@ PYBIND11_MODULE(_cupella_ext, m) {
             std::copy(e.sum.begin(), e.sum.end(), sum.mutable_data());
             return py::make_tuple(vec_to_np(e.first), at, vec_to_np(e.staying), vec_to_np(e.possible), sum, vec_to_np(e.own_seen), vec_to_np(e.own));
         }, py::arg("run"), py::arg("matches"), py::arg("k"), py::arg("fold"), py::arg("curves"), py::arg("carriers"), py::arg("unmixed").none(true), py::arg("limit"), py::arg("n_threads") = 0)
+        // What the spectra say about near relatives of matches (relatives.hpp).
+        .def("own_fragments", [](const SpectrumModels& s, const SpectraRun& run, const MatchTable& matches, ArrC<int32_t> fold, const Unmixed* unmixed) {
+            const MatchBatch b = matches.view(run);
+            s.check_matches(run, b, fold, unmixed);
+            relatives::Fragments f;
+            {
+                py::gil_scoped_release rel;
+                const relatives::Exchanges exchanges(s.masses);
+                relatives::Weigher w(s.masses, exchanges);
+                for (int64_t i = 0; i < b.n; ++i) if (w.load(run, b, i, s.folds, fold.data(), unmixed ? unmixed->claimed.data() : nullptr, s.tol, s.mz_lo, s.mz_hi)) w.show(f);
+            }
+            return py::make_tuple(vec_to_np(f.expected), vec_to_np(f.seen), vec_to_np(f.height), vec_to_np(f.error), vec_to_np(f.chance));
+        }, py::arg("run"), py::arg("matches"), py::arg("fold"), py::arg("unmixed").none(true))
+        // One row per match: its number of N and Q; log likelihood ratios to it of itself with one and with two of them turned into acids, of its relatives with one and with two exchanged
+        // residues, of the relatives of another peptide (NaN unless `compare`); and how often evolution makes one and two exchanges that the search would take for the match.
+        // `mass`: of the precursors as measured, uncharged; `precursor`: shift, spread, share of chance and tolerance of their errors.
+        .def("relatives", [](const SpectrumModels& s, const SpectraRun& run, const MatchTable& matches, ArrC<int32_t> fold, ArrC<double> mass, ArrC<uint8_t> compare, const std::array<double, 6>& curves,
+                             const std::array<double, 4>& precursor, const std::array<double, 4>& isotope_log_prior, const Unmixed* unmixed, [[maybe_unused]] int n_threads) {
+            const MatchBatch b = matches.view(run);
+            s.check_matches(run, b, fold, unmixed);
+            if (mass.size() != b.n || compare.size() != b.n) throw std::invalid_argument("relatives: one mass and one flag per match");
+            if (!(curves[4] > 0.0) || !(curves[5] > 0.0) || !(precursor[1] > 0.0) || !(precursor[2] > 0.0 && precursor[2] < 1.0) || !(precursor[3] > 0.0)) throw std::invalid_argument("relatives: curves or errors without spread");
+            const site_model::Curves c{curves[0], curves[1], curves[2], curves[3], curves[4], curves[5]};
+            const relatives::PrecursorErrors errors{precursor[0], precursor[1], precursor[2], precursor[3], isotope_log_prior};
+            py::array_t<float> out({static_cast<py::ssize_t>(b.n), static_cast<py::ssize_t>(9)});
+            float* const o = out.mutable_data();
+            const int32_t* pf = fold.data(); const double* pm = mass.data(); const uint8_t* pc = compare.data();
+            {
+                py::gil_scoped_release rel;
+                double heaviest = 0.0;
+                for (int64_t i = 0; i < b.n; ++i) heaviest = std::max(heaviest, pm[i] * 1.02 + 4.0);
+                const relatives::Exchanges exchanges(s.masses, 2.0 * errors.tol * 1e-6 * heaviest);
+                const std::vector<int64_t> another = relatives::another_of_this_length(b);
+#ifdef _OPENMP
+                #pragma omp parallel num_threads(std::max(1, n_threads))
+#endif
+                {
+                    relatives::Weigher w(s.masses, exchanges);
+#ifdef _OPENMP
+                    #pragma omp for schedule(dynamic, 32)
+#endif
+                    for (int64_t i = 0; i < b.n; ++i) {
+                        relatives::Weights r;
+                        const int64_t other = pc[i] != 0 ? another[static_cast<size_t>(i)] : -1;
+                        if (w.load(run, b, i, s.folds, pf, unmixed ? unmixed->claimed.data() : nullptr, s.tol, s.mz_lo, s.mz_hi)) r = w.weigh(pm[i], c, errors, other < 0 ? nullptr : b.residues + b.offset[other]);
+                        if (other < 0) r.other = {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN()};
+                        const std::array<double, 9> row{static_cast<double>(r.amides), r.acid[0], r.acid[1], r.relative[0], r.relative[1], r.other[0], r.other[1], r.admitted[0], r.admitted[1]};
+                        for (size_t k = 0; k < row.size(); ++k) o[9 * i + static_cast<int64_t>(k)] = static_cast<float>(row[k]);
+                    }
+                }
+            }
+            return out;
+        }, py::arg("run"), py::arg("matches"), py::arg("fold"), py::arg("mass"), py::arg("compare"), py::arg("curves"), py::arg("precursor"), py::arg("isotope_log_prior"), py::arg("unmixed").none(true), py::arg("n_threads") = 0)
         .def("info", [](const SpectrumModels& s) {
             py::list out;
             for (const auto& m : s.folds) {
@@ -2639,6 +2699,29 @@ PYBIND11_MODULE(_cupella_ext, m) {
         for (py::ssize_t i = 0; i < kDiaPackedNFeat; ++i) out.append(std::string(kDiaPackedFeatNames[i]));
         return out;
     });
+
+    // Which rows are right, learned from which are targets (target_law.hpp).
+    py::class_<TargetJudge>(m, "TargetJudge")
+        .def(py::init([](const ArrC<float>& x, const ArrC<double>& first, const ArrC<int32_t>& rows, const ArrC<uint8_t>& target, double decoys, int n_threads) {
+            if (x.ndim() != 2 || first.ndim() != 1 || target.ndim() != 1 || rows.ndim() != 1 || first.size() != x.shape(0) || target.size() != x.shape(0) || !(decoys > 0.0)) throw std::invalid_argument("TargetJudge: one first score and one label for every row");
+            for (py::ssize_t k = 0; k < rows.size(); ++k) if (rows.data()[k] < 0 || rows.data()[k] >= x.shape(0)) throw std::out_of_range("TargetJudge: row outside the matrix");
+            py::gil_scoped_release rel;
+            return TargetJudge(x.data(), static_cast<int64_t>(x.shape(1)), first.data(), rows.data(), target.data(), static_cast<int64_t>(rows.size()), decoys, n_threads);
+        }), py::arg("x"), py::arg("first"), py::arg("rows"), py::arg("target"), py::arg("decoys"), py::arg("n_threads") = 1)
+        .def("score", [](const TargetJudge& j, const ArrC<float>& x, const ArrC<double>& first, const ArrC<int32_t>& rows, int n_threads) {
+            if (x.ndim() != 2 || static_cast<size_t>(x.shape(1)) != j.columns() || first.ndim() != 1 || rows.ndim() != 1 || first.size() != x.shape(0)) throw std::invalid_argument("TargetJudge: one first score for every row, and the columns that it knows");
+            for (py::ssize_t k = 0; k < rows.size(); ++k) if (rows.data()[k] < 0 || rows.data()[k] >= x.shape(0)) throw std::out_of_range("TargetJudge: row outside the matrix");
+            ArrC<double> out(rows.size());
+            double* const o = out.mutable_data();
+            { py::gil_scoped_release rel; j.score(x.data(), first.data(), rows.data(), static_cast<int64_t>(rows.size()), o, n_threads); }
+            return out;
+        }, py::arg("x"), py::arg("first"), py::arg("rows"), py::arg("n_threads") = 1)
+        .def_readonly("gain_of_first", &TargetJudge::gain_of_first)
+        .def_readonly("gain", &TargetJudge::gain)
+        .def_readonly("precision", &TargetJudge::precision)
+        .def_readonly("determined", &TargetJudge::determined)
+        .def_readonly("turns", &TargetJudge::turns)
+        .def_readonly("converged", &TargetJudge::converged);
 
     m.def("fit_l2_logistic_irls_indexed", [](
         py::array_t<float, py::array::c_style | py::array::forcecast> X_base,

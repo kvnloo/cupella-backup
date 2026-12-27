@@ -7,8 +7,8 @@ from typing import Any, Sequence
 
 import numpy as np
 import pandas as pd
-from scipy.optimize import isotonic_regression, minimize
-from scipy.special import expit, roots_jacobi
+from scipy.optimize import isotonic_regression
+from scipy.special import roots_jacobi
 
 
 def multi_knockoff_qvalues(
@@ -86,94 +86,6 @@ def multi_knockoff_qvalues(
     return q_all, winner
 
 
-def _fit_l2_logistic(X: np.ndarray, y: np.ndarray, lam: float, w_init: np.ndarray | None = None) -> tuple[np.ndarray, float, bool]:
-    """L2-regularized logistic regression (intercept unpenalized) via damped Newton-IRLS with L-BFGS-B fallback."""
-    n, d = X.shape
-    theta = np.zeros(d + 1, dtype=np.float64) if w_init is None else np.asarray(w_init, dtype=np.float64).copy()
-    inv_n = 1.0 / max(1, n)
-    reg = lam * inv_n
-
-    if d <= 128 and n > 0:
-        from . import _cupella_ext as _ext_det
-        Xc = np.ascontiguousarray(X, dtype=np.float64)
-        XTc = np.ascontiguousarray(Xc.T, dtype=np.float64)
-        z = np.asarray(_ext_det.det_matvec_f64(Xc, np.ascontiguousarray(theta[:d], dtype=np.float64), float(theta[d]), 1), dtype=np.float64)
-        cur_loss = float(np.mean(np.logaddexp(0.0, z) - y * z)) + 0.5 * reg * float(np.sum(theta[:d] * theta[:d]))
-        diag_d = np.arange(d)
-        for _ in range(25):
-            p = expit(z)
-            diff = np.ascontiguousarray((p - y) * inv_n, dtype=np.float64)
-            g = np.empty(d + 1, dtype=np.float64)
-            g[:d] = np.asarray(_ext_det.det_matvec_f64(XTc, diff, 0.0, 1), dtype=np.float64) + reg * theta[:d]
-            g[d] = float(np.sum(diff))
-            if float(np.max(np.abs(g))) < 1e-9:
-                return theta[:d], float(theta[d]), True
-            wt = np.ascontiguousarray(np.maximum(p * (1.0 - p), 1e-12) * inv_n, dtype=np.float64)
-            H = np.empty((d + 1, d + 1), dtype=np.float64)
-            for _col in range(d):
-                _wc = np.ascontiguousarray(Xc[:, _col] * wt, dtype=np.float64)
-                H[:, _col][:d] = np.asarray(_ext_det.det_matvec_f64(XTc, _wc, 0.0, 1), dtype=np.float64)
-            H[diag_d, diag_d] += reg + 1e-12
-            hb = np.asarray(_ext_det.det_matvec_f64(XTc, wt, 0.0, 1), dtype=np.float64)
-            H[:d, d] = hb
-            H[d, :d] = hb
-            H[d, d] = float(np.sum(wt)) + 1e-12
-            # Deterministic BLAS/LAPACK-free Cholesky solve for small SPD Hessian (d+1 <= 129)
-            m_h = d + 1
-            L = np.zeros((m_h, m_h), dtype=np.float64)
-            spd_ok = True
-            for ii in range(m_h):
-                s_diag = float(H[ii, ii]) - float(np.sum(L[ii, :ii] * L[ii, :ii]))
-                if not np.isfinite(s_diag) or s_diag <= 1e-18:
-                    spd_ok = False
-                    break
-                lii = float(np.sqrt(s_diag))
-                L[ii, ii] = lii
-                if ii + 1 < m_h:
-                    for jj in range(ii + 1, m_h):
-                        L[jj, ii] = (float(H[jj, ii]) - float(np.sum(L[jj, :ii] * L[ii, :ii]))) / lii
-            if not spd_ok:
-                break
-            y_ch = np.empty(m_h, dtype=np.float64)
-            for ii in range(m_h):
-                y_ch[ii] = (float(g[ii]) - float(np.sum(L[ii, :ii] * y_ch[:ii]))) / float(L[ii, ii])
-            step = np.empty(m_h, dtype=np.float64)
-            for ii in range(m_h - 1, -1, -1):
-                step[ii] = (float(y_ch[ii]) - float(np.sum(L[ii + 1 :, ii] * step[ii + 1 :]))) / float(L[ii, ii])
-            if float(np.max(np.abs(step))) < 1e-11:
-                return theta[:d], float(theta[d]), True
-            slope = float(np.sum(g * step))
-            if not np.isfinite(slope) or slope <= 0.0:
-                break
-            alpha = 1.0
-            accepted = False
-            for _ls in range(20):
-                cand = theta - alpha * step
-                cz = np.asarray(_ext_det.det_matvec_f64(Xc, np.ascontiguousarray(cand[:d], dtype=np.float64), float(cand[d]), 1), dtype=np.float64)
-                cl = float(np.mean(np.logaddexp(0.0, cz) - y * cz)) + 0.5 * reg * float(np.sum(cand[:d] * cand[:d]))
-                if cl <= cur_loss - 1e-4 * alpha * slope:
-                    theta, cur_loss, z = cand, cl, cz
-                    accepted = True
-                    break
-                alpha *= 0.5
-            if not accepted:
-                break
-
-    def obj_grad(th: np.ndarray) -> tuple[float, np.ndarray]:
-        w = th[:d]
-        b = th[d]
-        z_l = X @ w + b
-        loss = np.mean(np.logaddexp(0.0, z_l) - y * z_l) + 0.5 * reg * float(np.dot(w, w))
-        p_l = expit(z_l)
-        diff_l = (p_l - y) * inv_n
-        gw = X.T @ diff_l + reg * w
-        gb = float(np.sum(diff_l))
-        return float(loss), np.concatenate([gw, [gb]])
-
-    res = minimize(obj_grad, theta, jac=True, method="L-BFGS-B", options={"maxiter": 200, "ftol": 1e-9})
-    return res.x[:d], float(res.x[d]), bool(res.success)
-
-
 def _splitmix64(x: np.ndarray) -> np.ndarray:
     """SplitMix64 finaliser of uint64 values."""
     with np.errstate(over="ignore"):
@@ -200,215 +112,30 @@ def assign_group_folds(group_ids: np.ndarray, n_folds: int = 3) -> np.ndarray:
 
 
 def group_cv_rescore(
-    features: np.ndarray,
-    base_score: np.ndarray,
-    is_target: np.ndarray,
-    group_ids: np.ndarray,
-    n_decoys_per_target: int,
-    n_folds: int = 3,
-    n_iters: int = 1,
-    cv_group_ids: np.ndarray | None = None,
-    n_threads: int = 1,
+    features: np.ndarray, base_score: np.ndarray, is_target: np.ndarray, group_ids: np.ndarray, n_decoys_per_target: int,
+    n_folds: int = 3, cv_group_ids: np.ndarray | None = None, n_threads: int = 1,
 ) -> tuple[np.ndarray, dict[str, Any]]:
-    """Semi-supervised group-CV L2-logistic rescoring with zero label/group leakage.
+    """Log odds that a row is right against chance: the line of its base score, corrected by the features and the base score itself (`TargetJudge`, target_law.hpp).
 
-    - Splits strictly by `group_ids` (deterministic modular hash so target & paired decoys stay in the same fold!).
-    - Chooses L2 penalty lambda via inner nested out-of-fold log-loss (NOT by maximizing target IDs at 1% FDR!).
-    - Drops zero-variance features automatically so DDA and DIA share the exact same unified model.
-    - When confident target excess is insufficient (< 30 positive anchors per fold), smoothly falls back to
-      standardized `base_score` so tiny/null runs never overfit decoys!
-    """
-    n, d = features.shape
-    diag: dict[str, Any] = {
-        "n_rows": int(n),
-        "n_features_raw": int(d),
-        "n_features_active": 0,
-        "used_rescoring": False,
-        "converged": True,
-        "selected_lambdas": [],
-    }
-    if n < 50 or d == 0:
-        return base_score.astype(np.float64).copy(), diag
-
-    X = np.asarray(features, dtype=np.float64)
-    X = np.where(np.isfinite(X), X, 0.0)
-    is_target = np.asarray(is_target, dtype=bool)
-    base_score = np.asarray(base_score, dtype=np.float64)
-    group_ids = np.asarray(group_ids, dtype=np.int64)
-    cv_raw = np.asarray(group_ids if cv_group_ids is None else cv_group_ids)
-    cv_gu = cv_raw if cv_raw.dtype == np.uint64 else cv_raw.astype(np.int64).astype(np.uint64)
-
-    # Deterministic group fold assignment (target & all m paired decoys share one fold!)
-    folds = assign_group_folds(cv_gu, n_folds=n_folds)
-
-    out_scores = np.zeros(n, dtype=np.float64)
-    lam_grid = (1.0, 10.0, 50.0, 200.0, 1000.0, 5000.0)
-    all_conv = True
-    from . import _cupella_ext as _ext_mv
-    ext_irls = None
-    X_f32_all: np.ndarray | None = None
-    if n >= 2000 and d <= 128:
-        try:
-            from . import _cupella_ext as ext_irls  # type: ignore
-            X_f32_all = np.ascontiguousarray(X, dtype=np.float32)
-        except Exception:
-            ext_irls = None
-    _empty_dyn = np.empty((0, 0), dtype=np.float32)
-
-    def _fit_fast_idx(
-        row_idx: np.ndarray,
-        y_f: np.ndarray,
-        mu_f: np.ndarray,
-        inv_sd_f: np.ndarray,
-        active_m: np.ndarray,
-        lam_v: float,
-        w_i: np.ndarray | None = None,
-    ) -> tuple[np.ndarray, float, bool]:
-        df = int(active_m.sum())
-        if ext_irls is not None and X_f32_all is not None and row_idx.size >= 1000:
-            th0 = np.empty(0, dtype=np.float64)
-            if w_i is not None and w_i.size == df + 1:
-                th0 = np.zeros(d + 1, dtype=np.float64)
-                th0[:d][active_m] = w_i[:df]
-                th0[d] = w_i[df]
-            th, ok, _ = ext_irls.fit_l2_logistic_irls_indexed(
-                X_f32_all, _empty_dyn,
-                np.ascontiguousarray(row_idx, dtype=np.int32),
-                np.ascontiguousarray(y_f, dtype=np.float32),
-                mu_f, inv_sd_f, float(lam_v), th0, 25, int(max(1, n_threads)), 1.0,
-            )
-            if ok:
-                th_a = np.asarray(th, dtype=np.float64)
-                return th_a[:d][active_m].copy(), float(th_a[d]), True
-        Z_f = np.clip((X[row_idx][:, active_m] - mu_f[active_m]) * inv_sd_f[active_m], -10.0, 10.0)
-        return _fit_l2_logistic(Z_f, y_f, lam_v, w_init=w_i)
-
+    They are learned from which rows are targets. A target, its decoys and their relatives share a fold, and every fold is judged by what the others teach. Where the labels
+    say nothing, the base score stays as it is."""
+    from . import _cupella_ext as ext
+    base, target = np.asarray(base_score, dtype=np.float64), np.ascontiguousarray(is_target, dtype=np.uint8)
+    _fmax = float(np.finfo(np.float32).max)
+    base_f32 = np.clip(np.nan_to_num(base, nan=0.0, posinf=_fmax, neginf=-_fmax), -_fmax, _fmax).astype(np.float32)
+    x, out = np.column_stack([np.asarray(features, dtype=np.float32), base_f32]), np.empty(base.size, dtype=np.float64)
+    fold = assign_group_folds(np.asarray(group_ids if cv_group_ids is None else cv_group_ids), n_folds=n_folds)
+    told: dict[str, Any] = {"n_rows": base.size, "used_rescoring": False, "converged": True, "folds": []}
     for f in range(n_folds):
-        val_m = folds == f
-        tr_m = ~val_m
-        if int(val_m.sum()) == 0:
-            continue
-        tr_t = tr_m & is_target
-        tr_d = tr_m & (~is_target)
-        if int(tr_t.sum()) < 25 or int(tr_d.sum()) < 25:
-            return base_score.astype(np.float64).copy(), diag
-
-        # Select confident positive training anchors using ONLY training-fold Multi-Knockoff+ q <= 0.01 (fallback 0.05)
-        tr_idx = np.flatnonzero(tr_m)
-        q_tr, win_tr = multi_knockoff_qvalues(base_score[tr_idx], is_target[tr_idx], group_ids[tr_idx], n_decoys_per_target)
-        pos_idx = tr_idx[win_tr & is_target[tr_idx] & (q_tr <= 0.01)]
-        if pos_idx.size < 30:
-            pos_idx = tr_idx[win_tr & is_target[tr_idx] & (q_tr <= 0.05)]
-        if pos_idx.size < 30:
-            return base_score.astype(np.float64).copy(), diag
-
-        neg_idx = np.flatnonzero(tr_d)
-        # Standardize using ONLY training fold
-        mu = np.mean(X[tr_idx], axis=0)
-        sd = np.std(X[tr_idx], axis=0)
-        active = sd > 1e-8
-        if int(active.sum()) == 0:
-            return base_score.astype(np.float64).copy(), diag
-        diag["n_features_active"] = int(active.sum())
-        inv_sd_full = np.where(active, 1.0 / np.where(active, sd, 1.0), 0.0)
-        fit_idx = np.concatenate([pos_idx, neg_idx])
-        Z_tr_neg = np.clip((X[neg_idx][:, active] - mu[active]) / sd[active], -10.0, 10.0)
-        y_fit = np.concatenate([np.ones(pos_idx.size), np.zeros(neg_idx.size)])
-        g_fit = np.concatenate([cv_gu[pos_idx], cv_gu[neg_idx]])
-
-        # Inner 2-fold group split for choosing lambda by held-out balanced log-loss
-        with np.errstate(over="ignore"):
-            ih = ((g_fit * np.uint64(0xBF58476D1CE4E5B9)) >> np.uint64(33)) & np.uint64(1)
-        best_lam = 100.0
-        best_ll = np.inf
-        warm_in: list[np.ndarray | None] = [None, None]
-        for lam in reversed(lam_grid):
-            ll_sum = 0.0
-            for infold in (0, 1):
-                im_v = ih == infold
-                im_t = ~im_v
-                if int(y_fit[im_t].sum()) < 5 or int((1 - y_fit[im_t]).sum()) < 5:
-                    continue
-                if int(y_fit[im_v].sum()) < 2 or int((1 - y_fit[im_v]).sum()) < 2:
-                    continue
-                wi, bi, _ = _fit_fast_idx(fit_idx[im_t], y_fit[im_t], mu, inv_sd_full, active, lam, w_i=warm_in[infold])
-                warm_in[infold] = np.concatenate([wi, [bi]])
-                if ext_irls is not None and X_f32_all is not None and fit_idx[im_v].size >= 1:
-                    th_v = np.zeros(d + 1, dtype=np.float64); th_v[:d][active] = wi; th_v[d] = bi
-                    zv = np.asarray(ext_irls.score_linear_indexed(
-                        X_f32_all, _empty_dyn, np.ascontiguousarray(fit_idx[im_v], dtype=np.int32),
-                        mu, inv_sd_full, th_v, int(max(1, n_threads)),
-                    ), dtype=np.float64)
-                else:
-                    zv = np.asarray(_ext_mv.det_matvec_f64(np.ascontiguousarray(np.clip((X[fit_idx[im_v]][:, active] - mu[active]) / sd[active], -10.0, 10.0), dtype=np.float64), np.ascontiguousarray(wi, dtype=np.float64), float(bi), int(max(1, n_threads))), dtype=np.float64)
-                yv = y_fit[im_v]
-                pos_ll = np.mean(np.logaddexp(0.0, -zv[yv > 0.5]))
-                neg_ll = np.mean(np.logaddexp(0.0, zv[yv <= 0.5]))
-                ll_sum += 0.5 * (pos_ll + neg_ll)
-            if ll_sum <= best_ll:
-                best_ll = ll_sum
-                best_lam = lam
-
-        w, b, conv = _fit_fast_idx(fit_idx, y_fit, mu, inv_sd_full, active, best_lam)
-        # Optional strictly within-training-fold inner-OOF positive-anchor refinement (never touches val_m!)
-        with np.errstate(over="ignore"):
-            ih_tr = ((cv_gu[tr_idx] * np.uint64(0xBF58476D1CE4E5B9)) >> np.uint64(33)) & np.uint64(1)
-            ih_all_cv = ((cv_gu * np.uint64(0xBF58476D1CE4E5B9)) >> np.uint64(33)) & np.uint64(1)
-        for _it in range(1, max(1, int(n_iters))):
-            tr_ref_sc = np.zeros(tr_idx.size, dtype=np.float64)
-            ok_inner = True
-            for infold in (0, 1):
-                im_v = ih_tr == infold
-                im_t = ~im_v
-                sub_p = pos_idx[ih_all_cv[pos_idx] != infold]
-                sub_n = neg_idx[ih_all_cv[neg_idx] != infold]
-                if sub_p.size < 15 or sub_n.size < 15 or not im_v.any() or not im_t.any():
-                    ok_inner = False
-                    break
-                sub_idx = np.concatenate([sub_p, sub_n])
-                ys = np.concatenate([np.ones(sub_p.size), np.zeros(sub_n.size)])
-                wi, bi, _ = _fit_fast_idx(sub_idx, ys, mu, inv_sd_full, active, best_lam, w_i=np.concatenate([w, [b]]))
-                if ext_irls is not None and X_f32_all is not None and tr_idx[im_v].size >= 1:
-                    th_v = np.zeros(d + 1, dtype=np.float64); th_v[:d][active] = wi; th_v[d] = bi
-                    tr_ref_sc[im_v] = np.asarray(ext_irls.score_linear_indexed(
-                        X_f32_all, _empty_dyn, np.ascontiguousarray(tr_idx[im_v], dtype=np.int32),
-                        mu, inv_sd_full, th_v, int(max(1, n_threads)),
-                    ), dtype=np.float64)
-                else:
-                    Zv_i = np.clip((X[tr_idx[im_v]][:, active] - mu[active]) / sd[active], -10.0, 10.0)
-                    tr_ref_sc[im_v] = np.asarray(_ext_mv.det_matvec_f64(np.ascontiguousarray(Zv_i, dtype=np.float64), np.ascontiguousarray(wi, dtype=np.float64), float(bi), int(max(1, n_threads))), dtype=np.float64)
-            if not ok_inner:
-                break
-            q_ref, win_ref = multi_knockoff_qvalues(tr_ref_sc, is_target[tr_idx], group_ids[tr_idx], n_decoys_per_target)
-            new_pos = tr_idx[win_ref & is_target[tr_idx] & (q_ref <= 0.01)]
-            if new_pos.size < 30:
-                new_pos = tr_idx[win_ref & is_target[tr_idx] & (q_ref <= 0.05)]
-            if new_pos.size <= pos_idx.size:
-                break
-            pos_idx = new_pos
-            fit_idx = np.concatenate([pos_idx, neg_idx])
-            y_fit = np.concatenate([np.ones(pos_idx.size), np.zeros(neg_idx.size)])
-            w, b, conv = _fit_fast_idx(fit_idx, y_fit, mu, inv_sd_full, active, best_lam)
-        all_conv = all_conv and conv
-        diag["selected_lambdas"].append(float(best_lam))
-
-        Z_val = np.clip((X[val_m][:, active] - mu[active]) / sd[active], -10.0, 10.0)
-        # Log-odds score (linear in Z_val); rescale by decoy-only fold median/MAD so folds align on one scale!
-        if ext_irls is not None:
-            wc = np.ascontiguousarray(w, dtype=np.float64)
-            raw_val = np.asarray(ext_irls.det_matvec_f64(np.ascontiguousarray(Z_val, dtype=np.float64), wc, float(b), int(max(1, n_threads))), dtype=np.float64)
-            raw_tr_d = np.asarray(ext_irls.det_matvec_f64(np.ascontiguousarray(Z_tr_neg, dtype=np.float64), wc, float(b), int(max(1, n_threads))), dtype=np.float64)
-        else:
-            raw_val = np.asarray(_ext_mv.det_matvec_f64(np.ascontiguousarray(Z_val, dtype=np.float64), np.ascontiguousarray(w, dtype=np.float64), float(b), int(max(1, n_threads))), dtype=np.float64)
-            raw_tr_d = np.asarray(_ext_mv.det_matvec_f64(np.ascontiguousarray(Z_tr_neg, dtype=np.float64), np.ascontiguousarray(w, dtype=np.float64), float(b), int(max(1, n_threads))), dtype=np.float64)
-        d_med = float(np.median(raw_tr_d))
-        d_mad = max(1e-3, 1.4826 * float(np.median(np.abs(raw_tr_d - d_med))))
-        out_scores[val_m] = (raw_val - d_med) / d_mad
-
-    diag["used_rescoring"] = True
-    diag["converged"] = bool(all_conv)
-    return out_scores, diag
-
+        learn, judged = (np.flatnonzero(rows).astype(np.int32) for rows in (fold != f, fold == f))
+        judge = ext.TargetJudge(x, base, learn, target, float(n_decoys_per_target), n_threads)
+        if not judge.gain > 0.0:
+            return base.copy(), told
+        out[judged] = judge.score(x, base, judged, n_threads)
+        told["converged"] &= judge.converged
+        told["folds"].append({"gain_of_base_score": round(judge.gain_of_first, 1), "gain": round(judge.gain, 1), "precision": round(judge.precision, 3), "determined": round(judge.determined, 1), "turns": judge.turns})
+    told["used_rescoring"] = True
+    return out, told
 
 def spectrum_level_mk_qvalues(scores: np.ndarray, is_target: np.ndarray, m: int) -> np.ndarray:
     """Exact Multi-Knockoff+ q-values when each spectrum already outputs 1 competing rank-0 winner."""
@@ -467,11 +194,11 @@ PROTEIN_COLUMNS = (
 )
 
 
-def _decoy_share(score: np.ndarray, is_target: np.ndarray, m: int, n_bins: int = 4000) -> tuple[np.ndarray, np.ndarray] | None:
+def _decoy_share(score: np.ndarray, is_target: np.ndarray, m: int, n_bins: int = 4000, weight: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray] | None:
     """Monotone share of decoys among peptides of a given score, as the knots of a curve. None if all scores are equal."""
     x, inv = np.unique(score, return_inverse=True)
-    n = np.bincount(inv).astype(np.float64)
-    decoys = np.bincount(inv, weights=(~is_target).astype(np.float64))
+    n = np.bincount(inv, weights=weight).astype(np.float64)
+    decoys = np.bincount(inv, weights=np.where(is_target, 0.0, 1.0 if weight is None else weight))
     if x.size > n_bins:
         total = np.cumsum(n)
         cuts = np.searchsorted(total, np.linspace(0.0, total[-1], n_bins + 1)[1:-1], side="right")
@@ -484,12 +211,12 @@ def _decoy_share(score: np.ndarray, is_target: np.ndarray, m: int, n_bins: int =
     return x, np.clip(fit.x, 0.0, m / (m + 1.0))
 
 
-def match_error(score: np.ndarray, is_target: np.ndarray, m: int) -> np.ndarray:
-    """Probability that a target of this score is false, for every score: the decoys there are `m` for every false target."""
-    curve = _decoy_share(score, is_target, m) if score.size else None
+def match_error(score: np.ndarray, is_target: np.ndarray, m: int, weight: np.ndarray | None = None, at: np.ndarray | None = None) -> np.ndarray:
+    """Probability that a target of this score is false, for every score or those of `at`: the decoys there, each with its `weight`, are `m` for every false target."""
+    curve, at = _decoy_share(score, is_target, m, weight=weight) if score.size else None, score if at is None else at
     if curve is None:
-        return np.zeros(score.size)
-    decoys = np.interp(score, *curve)
+        return np.zeros(at.size)
+    decoys = np.interp(at, *curve)
     return np.clip(decoys / np.maximum(1e-12, 1.0 - decoys) / m, 0.0, 1.0)
 
 

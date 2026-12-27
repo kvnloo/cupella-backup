@@ -33,10 +33,6 @@ _EVIDENCE_COLUMNS = (
     "spec_z", "log_cand_cnt", "missed", "n_mods",
     "isotope_err", "pep_len",
 )
-# Size limit of a training set, not a tuning knob: with four times as many spectra the depth changes by at most 0.1%.
-_MAX_TRAINING_SPECTRA = 24_000
-
-
 def _mix64(x: np.ndarray, salt: int) -> np.ndarray:
     """SplitMix64 finalizer of a salted uint64 key."""
     with np.errstate(over="ignore"):
@@ -80,7 +76,7 @@ def confident_matches(df: pd.DataFrame, cv_gid: np.ndarray, m: int, n_threads: i
     is_t = df["is_target"].to_numpy(dtype=bool)
     score, _ = group_cv_rescore(
         evidence_matrix(df), df["base_score"].to_numpy(dtype=np.float64), is_t, df["pair_id"].to_numpy(dtype=np.int64),
-        m, n_folds=3, n_iters=3, cv_group_ids=cv_gid, n_threads=n_threads,
+        m, n_folds=3, cv_group_ids=cv_gid, n_threads=n_threads,
     )
     hit = is_t & (spectrum_level_mk_qvalues(score, is_t, m) <= 0.01)
     return score, hit, (score >= score[hit].min()) if hit.any() else hit
@@ -123,9 +119,6 @@ def fit_models(
             family = np.asarray(cv_gid, dtype=np.uint64) ^ (charge.astype(np.uint64) * np.uint64(0x9E3779B97F4A7C15))
         use = use[np.lexsort((-score[use], family[use]))]
         use = use[np.concatenate(([True], family[use][1:] != family[use][:-1]))]
-        if use.size > _MAX_TRAINING_SPECTRA:
-            lot = _mix64(family[use], 0xD6E8FEB86659FD93)
-            use = use[lot <= np.partition(lot, _MAX_TRAINING_SPECTRA - 1)[_MAX_TRAINING_SPECTRA - 1]]
     train = np.zeros(charge.size, dtype=np.uint8)
     train[use] = 1
     return ext.fit_spectrum_models(run, matches, train, held.astype(np.uint8), fold, 2, masses, tol, n_threads, open_sites), fold

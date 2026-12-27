@@ -293,6 +293,6 @@ def test_export_own_library_td103_continuous_roundtrip_and_cli(tmp_path: Path) -
 def test_simulated_darwin_setup_and_import_safety(monkeypatch) -> None:
     """Simulated-Darwin check: platform.system()=='Darwin' keeps cupella import & public API functional."""
     monkeypatch.setattr(platform, "system", lambda: "Darwin")
-    assert cupella.__version__ == "0.14.0"
+    assert cupella.__version__ == "0.15.0"
     assert callable(cupella.export_own_library)
     assert callable(cupella.search)

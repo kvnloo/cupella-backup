@@ -47,7 +47,7 @@ X = rng.standard_normal((800, 18))
 pid = np.repeat(np.arange(200, dtype=np.int64), 4)
 ist = (np.arange(800) % 4) == 0
 X[ist & (pid < 80), 0] += 4.0
-sc, _ = group_cv_rescore(X, X[:, 0], ist, pid, 3, n_folds=3, n_iters=2, cv_group_ids=pid.astype(np.uint64), n_threads=int(sys.argv[1]))
+sc, _ = group_cv_rescore(X, X[:, 0], ist, pid, 3, n_folds=3, cv_group_ids=pid.astype(np.uint64), n_threads=int(sys.argv[1]))
 
 h = hashlib.sha256()
 for arr in (pred, dia_p, sc):
