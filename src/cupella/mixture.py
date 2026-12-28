@@ -95,7 +95,7 @@ def match_table(df: pd.DataFrame, mod_mass: np.ndarray) -> Any:
     pos = np.where(code > 0, df[["mod_pos0", "mod_pos1"]].to_numpy(dtype=np.int64), -1)
     mass = mod_mass[mod_kind(code)]
     move = mod_mass[code] - mass if bool((code > 63).any()) else None
-    return ext.MatchTable(df["spec_idx"].tolist(), df["sequence"].tolist(), df["charge"].tolist(), pos.astype(np.int16), mass, move)
+    return ext.MatchTable(np.ascontiguousarray(df["spec_idx"].to_numpy(dtype=np.int32)), df["sequence"].tolist(), np.ascontiguousarray(df["charge"].to_numpy(dtype=np.int32)), pos.astype(np.int16), mass, move)
 
 
 def model_folds(cv_gid: np.ndarray) -> np.ndarray:
@@ -104,7 +104,7 @@ def model_folds(cv_gid: np.ndarray) -> np.ndarray:
 
 
 def fit_models(
-    run: Any, matches: Any, charge: np.ndarray, score: np.ndarray, hit: np.ndarray, cv_gid: np.ndarray, masses: Any, tol: Any, n_threads: int, open_sites: bool = False,
+    run: Any, matches: Any, charge: np.ndarray, score: np.ndarray, hit: np.ndarray, cv_gid: np.ndarray, masses: Any, tol: Any, n_threads: int, open_sites: bool = False, use_attention: bool = False,
 ) -> tuple[Any, np.ndarray]:
     """Two spectrum models, each trained on the confident matches of the other half of the peptide families.
 
@@ -121,15 +121,15 @@ def fit_models(
         use = use[np.concatenate(([True], family[use][1:] != family[use][:-1]))]
     train = np.zeros(charge.size, dtype=np.uint8)
     train[use] = 1
-    return ext.fit_spectrum_models(run, matches, train, held.astype(np.uint8), fold, 2, masses, tol, n_threads, open_sites), fold
+    return ext.fit_spectrum_models(run, matches, train, held.astype(np.uint8), fold, 2, masses, tol, n_threads, open_sites, use_attention), fold
 
 
 def fit_spectrum_models(
     run: Any, df: pd.DataFrame, score: np.ndarray, hit: np.ndarray, cv_gid: np.ndarray,
-    mod_mass: np.ndarray, masses: Any, tol: Any, n_threads: int,
+    mod_mass: np.ndarray, masses: Any, tol: Any, n_threads: int, use_attention: bool = False,
 ) -> tuple[Any, np.ndarray]:
     """`fit_models` for matches in the columns of `df`."""
-    return fit_models(run, match_table(df, mod_mass), df["charge"].to_numpy(), score, hit, cv_gid, masses, tol, n_threads)
+    return fit_models(run, match_table(df, mod_mass), df["charge"].to_numpy(), score, hit, cv_gid, masses, tol, n_threads, use_attention=use_attention)
 
 
 def drop_repeats(further: pd.DataFrame, ordinary: pd.DataFrame) -> np.ndarray:

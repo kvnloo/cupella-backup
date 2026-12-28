@@ -1061,9 +1061,18 @@ def _dda_match_frame(
     is_t_all = hits["decoy_rank"] == 0
     rt_folds = assign_group_folds(cv_gid_all, n_folds=3)
     _kind0, _kind1 = mod_kind(hits["mod_type0"]), mod_kind(hits["mod_type1"])
+    _pos0, _pos1 = hits["mod_pos0"].astype(np.int16), hits["mod_pos1"].astype(np.int16)
     n_ox_m = (_kind0 == 1).astype(np.int32) + (_kind1 == 1).astype(np.int32)
     _ph_rt_codes = _phospho_mod_codes(cvar)
     n_phos_m = np.isin(_kind0, _ph_rt_codes).astype(np.int32) + np.isin(_kind1, _ph_rt_codes).astype(np.int32)
+    _extra_codes = [4 + i for i in range(len(cvar)) if (4 + i) not in _ph_rt_codes]
+    _extra_mod_cols: list[np.ndarray] = []
+    for _kc in _extra_codes:
+        _extra_mod_cols.append(((_kind0 == _kc) & (_pos0 == 0)).astype(np.int32) + ((_kind1 == _kc) & (_pos1 == 0)).astype(np.int32))
+        _extra_mod_cols.append(((_kind0 == _kc) & (_pos0 > 0)).astype(np.int32) + ((_kind1 == _kc) & (_pos1 > 0)).astype(np.int32))
+    extra_mods_rt = np.column_stack(_extra_mod_cols).astype(np.float64) if _extra_mod_cols else None
+    _mod_pos_2 = np.column_stack([_pos0, _pos1])
+    _mod_type_2 = np.column_stack([_kind0, _kind1]).astype(np.uint8)
     charge = hits["charge"].astype(np.int32)
     if run.has_mobility:
         # The mobility of a precursor as the survey scan shows it, else that of the middle of its fragment spectrum.
@@ -1096,28 +1105,51 @@ def _dda_match_frame(
                 sel = tr_r0[wf & is_t_all[tr_r0] & (qf <= 0.01)]
                 am_f[sel] = True
             per_fold_anch.append(am_f)
-        rt_pred, rt_model = fit_rt_model(uniq_seqs, sid_inv, rts, irts, n_ox_m, n_phos_m, charge, rt_folds, per_fold_anch, rt[0], rt[1], n_threads)
+        rt_pred, rt_model = fit_rt_model(uniq_seqs, sid_inv, rts, irts, n_ox_m, n_phos_m, charge, rt_folds, per_fold_anch, rt[0], rt[1], n_threads, extra_mods=extra_mods_rt)
         if run.has_mobility:
             ends = 1e3 * float(np.min(meta_mob["mobility_lo"])), 1e3 * float(np.max(meta_mob["mobility_hi"]))
-            mob_pred, rt_model.mobility = fit_rt_model(uniq_seqs, sid_inv, 1e3 * seen_mob, surface, n_ox_m, n_phos_m, charge, rt_folds, per_fold_anch, *ends, n_threads)
+            mob_pred, rt_model.mobility = fit_rt_model(uniq_seqs, sid_inv, 1e3 * seen_mob, surface, n_ox_m, n_phos_m, charge, rt_folds, per_fold_anch, *ends, n_threads, extra_mods=extra_mods_rt)
     else:
         rt_model = rt
         rt_pred = rt_model.predict(
             ext.featurize_peptides_rt(uniq_seqs, n_threads), ext.terminal_hydrophobicity(uniq_seqs), sid_inv, irts, n_ox_m, n_phos_m, charge, rt_folds, n_threads,
-            sequences=uniq_seqs,
+            sequences=uniq_seqs, extra_mods=extra_mods_rt,
         )
         if rt_model.mobility is not None:
             mob_pred = rt_model.mobility.predict(
                 ext.featurize_peptides_rt(uniq_seqs, n_threads), ext.terminal_hydrophobicity(uniq_seqs), sid_inv, surface, n_ox_m, n_phos_m, charge, rt_folds, n_threads,
-                sequences=uniq_seqs,
+                sequences=uniq_seqs, extra_mods=extra_mods_rt,
             )
     if rt_model.valid:
-        rt_z_all = np.abs(rts - rt_pred) / rt_model.sigma
-        if database.displaced_decoys and isinstance(rt, tuple):
-            # No match shows where a modification moves a peptide: it may elute at any time, and that is what `z` says then.
-            unknown = ~np.isin(form_group, np.unique(form_group[np.any(per_fold_anch, axis=0)]))
-            anywhere = (rt[1] - rt[0]) / (math.sqrt(2.0 * math.pi) * rt_model.sigma)
-            rt_z_all[unknown] = 2.0 * math.sqrt(max(0.0, math.sqrt(max(1.0, anywhere)) - 1.0))
+        rt_sig_row = np.full(n_h, rt_model.sigma, dtype=np.float64)
+        _fg_all = peptidoform_strata(np.zeros(n_h, dtype=np.uint8), np.column_stack([_kind0, _kind1]))
+        if isinstance(rt, tuple):
+            _anch_any = np.any(per_fold_anch, axis=0)
+            _sig_map: dict[int, float] = {}
+            for _gv in np.unique(_fg_all).tolist():
+                _mg = _anch_any & (_fg_all == _gv)
+                _ng = int(_mg.sum())
+                if _ng >= 5:
+                    _sg = robust_mad(rts[_mg] - rt_pred[_mg], floor=1e-3 * max(1e-6, rt[1] - rt[0]))
+                    # Empirical-Bayes variance shrinkage toward global rt_model.sigma (nu0 = 5)
+                    _s_eb = math.sqrt((5.0 * rt_model.sigma * rt_model.sigma + _ng * _sg * _sg) / (5.0 + _ng))
+                    _sig_map[int(_gv)] = max(rt_model.sigma, _s_eb)
+                    rt_sig_row[_fg_all == _gv] = _sig_map[int(_gv)]
+            rt_model.sigma_by_group = _sig_map
+        elif rt_model.sigma_by_group:
+            for _gv, _sv in rt_model.sigma_by_group.items():
+                rt_sig_row[_fg_all == _gv] = _sv
+        rt_z_all = np.abs(rts - rt_pred) / rt_sig_row
+        if isinstance(rt, tuple) and np.unique(_fg_all).size > 1:
+            _anch_any = np.any(per_fold_anch, axis=0)
+            _seen_fg = np.unique(_fg_all[_anch_any])
+            unknown = ~np.isin(_fg_all, _seen_fg)
+            if unknown.any():
+                if database.displaced_decoys:
+                    anywhere = (rt[1] - rt[0]) / (math.sqrt(2.0 * math.pi) * rt_model.sigma)
+                    rt_z_all[unknown] = 2.0 * math.sqrt(max(0.0, math.sqrt(max(1.0, anywhere)) - 1.0))
+                else:
+                    rt_z_all[unknown] = 0.0
         # Smooth heavy-tailed RT log-likelihood penalty (-2.0 * log(1 + (z/2)^2)) for top-1 selection among top-5 candidates
         ll_rt = -2.0 * np.log1p(0.25 * rt_z_all * rt_z_all)
     else:
@@ -1185,7 +1217,9 @@ def _dda_match_frame(
         "orig_pep_id": p2["orig_pep_id"],
         "is_target": p2["decoy_rank"] == 0,
         "sequence": hit_seqs,
-        "proteins": [database.protein_label(op, dr) for op, dr in zip(p2["orig_pep_id"].tolist(), p2["decoy_rank"].tolist())],
+        "proteins": (lambda _ops, _drs: (lambda _cache: np.array(
+            [_cache.setdefault((op, dr), database.protein_label(op, dr)) for op, dr in zip(_ops, _drs)], dtype=object
+        ))({}))(p2["orig_pep_id"].tolist(), p2["decoy_rank"].tolist()),
         "charge": p2["charge"].astype(np.int32),
         "isotope_err": p2["isotope_err"].astype(np.int32),
         "missed": p2["missed"].astype(np.int32),
@@ -1224,7 +1258,7 @@ def _dda_match_frame(
         "rt_z": rt_z_all[pick],
         "spec_z": spec_z,
         "log_cand_cnt": np.log1p(p2["spec_cand_count"]),
-        "pep_len": np.array([len(s) for s in hit_seqs], dtype=np.float64),
+        "pep_len": np.fromiter((len(s) for s in uniq_seqs), dtype=np.float64, count=len(uniq_seqs))[sid_inv[pick]],
         "base_score": base_s,
         "score": base_s,
     })
@@ -1354,60 +1388,74 @@ def _phospho_requests(
 
 
 def _dda_spectrum_and_peptide_q(psms: pd.DataFrame, n_decoys: int = _N_DECOYS_PER_TARGET) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Compute DDA spectrum-level and peptide-level Multi-Knockoff+ q-values with marginal semi and co_isolated stratification."""
+    """Compute DDA spectrum-level and peptide-level Multi-Knockoff+ q-values with marginal semi, co_isolated, and relative stratification."""
     _dda_semi = psms["semi"].to_numpy(dtype=np.uint8) if "semi" in psms.columns else np.zeros(len(psms), dtype=np.uint8)
     _sc_dda = psms["score"].to_numpy(dtype=np.float64)
     _it_dda = psms["is_target"].to_numpy(dtype=bool)
-    _sq_dda = _spectrum_level_mk_qvalues(_sc_dda, _it_dda, n_decoys)
+    _rel_dda = psms["relative"].to_numpy(dtype=np.float64) if "relative" in psms.columns else None
+
+    def _spec_q(sc: np.ndarray, it: np.ndarray, rl: np.ndarray | None) -> np.ndarray:
+        q = _spectrum_level_mk_qvalues(sc, it, n_decoys)
+        return relatives.with_relatives(q, sc, it, rl) if rl is not None else q
+
+    def _pep_q_with_rel(sc: np.ndarray, it: np.ndarray, pid: np.ndarray, rl: np.ndarray | None) -> np.ndarray:
+        q, won = multi_knockoff_qvalues(sc, it, pid, n_decoys)
+        if rl is None or not bool(won.any()):
+            return q
+        # Only Multi-Knockoff+ pair winners enter relative-FDP accounting; non-winners remain pinned at q = 1.0!
+        out = q.copy()
+        w_idx = np.flatnonzero(won)
+        out[w_idx] = relatives.with_relatives(q[w_idx], sc[w_idx], it[w_idx], rl[w_idx])
+        return np.maximum(q, out)
+
+    _sq_dda = _spec_q(_sc_dda, _it_dda, _rel_dda)
     if np.unique(_dda_semi).size > 1:
         for _sv in np.unique(_dda_semi).tolist():
             _ms = _dda_semi == _sv
-            _sq_dda[_ms] = np.maximum(_sq_dda[_ms], _spectrum_level_mk_qvalues(_sc_dda[_ms], _it_dda[_ms], n_decoys))
+            _sq_dda[_ms] = np.maximum(_sq_dda[_ms], _spec_q(_sc_dda[_ms], _it_dda[_ms], None if _rel_dda is None else _rel_dda[_ms]))
     if "co_isolated" in psms.columns:
         _dda_coiso = psms["co_isolated"].to_numpy(dtype=bool)
         if bool(_dda_coiso.any()) and not bool(_dda_coiso.all()):
             for _cv in (False, True):
                 _mc = _dda_coiso == _cv
-                _sq_dda[_mc] = np.maximum(_sq_dda[_mc], _spectrum_level_mk_qvalues(_sc_dda[_mc], _it_dda[_mc], n_decoys))
+                _sq_dda[_mc] = np.maximum(_sq_dda[_mc], _spec_q(_sc_dda[_mc], _it_dda[_mc], None if _rel_dda is None else _rel_dda[_mc]))
 
-    pep_entity = psms["pair_id"].to_numpy(dtype=np.int64) * (n_decoys + 1) + psms["decoy_rank"].to_numpy(dtype=np.int64)
-    pep_q, pep_best_m = collapse_and_fdr(
-        _sc_dda,
-        _it_dda,
-        psms["pair_id"].to_numpy(dtype=np.int64),
-        pep_entity,
-        n_decoys,
-    )
-    if np.unique(_dda_semi).size > 1:
-        _pq_semi, _ = stratified_collapse_and_fdr(
-            _sc_dda, _it_dda, psms["pair_id"].to_numpy(dtype=np.int64), pep_entity, n_decoys, _dda_semi
-        )
-        pep_q = np.maximum(pep_q, _pq_semi)
-    if "co_isolated" in psms.columns and pep_best_m.any():
+    _pid_all = psms["pair_id"].to_numpy(dtype=np.int64)
+    pep_entity = _pid_all * (n_decoys + 1) + psms["decoy_rank"].to_numpy(dtype=np.int64)
+    pep_q, pep_best_m = collapse_and_fdr(_sc_dda, _it_dda, _pid_all, pep_entity, n_decoys)
+    if pep_best_m.any():
         _b_idx = np.flatnonzero(pep_best_m)
-        _b_co = psms["co_isolated"].to_numpy(dtype=bool)[_b_idx]
-        if bool(_b_co.any()) and not bool(_b_co.all()):
-            _b_pid = psms["pair_id"].to_numpy(dtype=np.int64)[_b_idx]
-            _b_sc = _sc_dda[_b_idx]
-            _b_ist = _it_dda[_b_idx]
-            _ord_p = np.lexsort((-_b_sc, _b_pid))
-            _p_s = _b_pid[_ord_p]
-            _first_p = np.concatenate(([True], _p_s[1:] != _p_s[:-1]))
-            _u_pid = _p_s[_first_p]
-            _u_co = _b_co[_ord_p[_first_p]].astype(np.int8)
-            _pair_co = _u_co[np.searchsorted(_u_pid, _b_pid)]
-            if np.unique(_pair_co).size > 1:
-                _pq_co_b, _ = stratified_mk_qvalues(_b_sc, _b_ist, _b_pid, n_decoys, _pair_co)
-                _b_ent = pep_entity[_b_idx]
-                _e_ord = np.argsort(_b_ent)
-                _e_s = _b_ent[_e_ord]
-                _pq_co_all = _pq_co_b[_e_ord][np.searchsorted(_e_s, pep_entity)]
-                pep_q = np.maximum(pep_q, _pq_co_all)
-    if "relative" in psms.columns:
-        relative, best = psms["relative"].to_numpy(dtype=np.float64), np.flatnonzero(pep_best_m)
-        _sq_dda = relatives.with_relatives(_sq_dda, _sc_dda, _it_dda, relative)
-        best = best[np.argsort(pep_entity[best], kind="stable")]
-        pep_q = relatives.with_relatives(pep_q[best], _sc_dda[best], _it_dda[best], relative[best])[np.searchsorted(pep_entity[best], pep_entity)]
+        _b_ent = pep_entity[_b_idx]
+        _e_ord = np.argsort(_b_ent, kind="stable")
+        _b_idx = _b_idx[_e_ord]
+        _e_s = _b_ent[_e_ord]
+        _b_sc = _sc_dda[_b_idx]
+        _b_ist = _it_dda[_b_idx]
+        _b_pid = _pid_all[_b_idx]
+        _b_rel = None if _rel_dda is None else _rel_dda[_b_idx]
+
+        _pq_b = _pep_q_with_rel(_b_sc, _b_ist, _b_pid, _b_rel)
+        if np.unique(_dda_semi).size > 1:
+            _b_semi = _dda_semi[_b_idx]
+            for _sv in np.unique(_b_semi).tolist():
+                _ms = _b_semi == _sv
+                if bool(_ms.any()):
+                    _pq_b[_ms] = np.maximum(_pq_b[_ms], _pep_q_with_rel(_b_sc[_ms], _b_ist[_ms], _b_pid[_ms], None if _b_rel is None else _b_rel[_ms]))
+        if "co_isolated" in psms.columns:
+            _b_co = psms["co_isolated"].to_numpy(dtype=bool)[_b_idx]
+            if bool(_b_co.any()) and not bool(_b_co.all()):
+                _ord_p = np.lexsort((-_b_sc, _b_pid))
+                _p_s = _b_pid[_ord_p]
+                _first_p = np.concatenate(([True], _p_s[1:] != _p_s[:-1]))
+                _u_pid = _p_s[_first_p]
+                _u_co = _b_co[_ord_p[_first_p]].astype(np.int8)
+                _pair_co = _u_co[np.searchsorted(_u_pid, _b_pid)]
+                if np.unique(_pair_co).size > 1:
+                    for _cv in np.unique(_pair_co).tolist():
+                        _mc = _pair_co == _cv
+                        if bool(_mc.any()):
+                            _pq_b[_mc] = np.maximum(_pq_b[_mc], _pep_q_with_rel(_b_sc[_mc], _b_ist[_mc], _b_pid[_mc], None if _b_rel is None else _b_rel[_mc]))
+        pep_q = _pq_b[np.searchsorted(_e_s, pep_entity)]
     return _sq_dda, pep_q, pep_best_m, pep_entity
 
 
@@ -2967,7 +3015,7 @@ def _library_of_runs(
     found["spec_idx"] = np.arange(len(found), dtype=np.int32)
     found = found.sort_values(["run", "row"], ignore_index=True)
     gid = found["family"].to_numpy(dtype=np.uint64)
-    models, fold = fit_spectrum_models(spectra, found, found["score"].to_numpy(dtype=np.float64), np.ones(len(found), dtype=bool), gid, mod_mass, masses, ext.FragmentTolerance(0.5, 0.0, 0.0, 0.0), n_threads)
+    models, fold = fit_spectrum_models(spectra, found, found["score"].to_numpy(dtype=np.float64), np.ones(len(found), dtype=bool), gid, mod_mass, masses, ext.FragmentTolerance(0.5, 0.0, 0.0, 0.0), n_threads, use_attention=True)
     angle = models.agreement(spectra, match_table(found, mod_mass), fold, None, n_threads)[:, 0]
     minute = _common_times(searches, found["key"].to_numpy())
     unique, inverse = np.unique(found["sequence"].to_numpy(dtype=object).astype(str), return_inverse=True)

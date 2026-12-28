@@ -317,8 +317,9 @@ def survey_terms(survey: np.ndarray, kind: np.ndarray) -> tuple[np.ndarray, np.n
     deviations expected of their factors. Peptides of every `kind` may give more or fewer reporter ions than others, the odds may grow more slowly
     than the signals say, and signals below the threshold may be more or fewer than assumed."""
     own, other, hidden = survey.T
-    guess = np.log((other + hidden) / own)
-    below = hidden / (other + hidden)
+    foreign = np.maximum(0.0, other) + np.maximum(0.0, hidden)
+    guess = np.log(np.maximum(foreign, 1e-12) / np.maximum(own, 1e-12))
+    below = np.where(foreign > 0.0, np.maximum(0.0, hidden) / np.maximum(foreign, 1e-300), 0.0)
     kinds = [kind == k for k in range(int(kind.max()) + 1)]
     terms = np.column_stack([*kinds, guess - np.median(guess), below - np.median(below)]).astype(np.float64)
     return guess, terms, np.array([*np.ones(len(kinds)), 0.5, 1.0])
@@ -557,17 +558,22 @@ def quantify_labels(s: LabelSignals, confident: np.ndarray, protein: np.ndarray,
         return LabelQuantities(reporter, foreign, np.zeros(0, dtype=np.int64), np.zeros((0, len(names))), np.zeros((0, len(names))), {})
     free = s.reporter.copy()
     seen = np.where(np.isfinite(s.survey), s.survey, _UNSEEN)
-    expected = 1.0 - seen[:, 0] / seen.sum(axis=1)
+    s_tot = seen.sum(axis=1)
+    expected = np.where(s_tot > 0.0, 1.0 - seen[:, 0] / np.maximum(s_tot, 1e-300), 0.0)
     for _ in range(2):                                          # the second time with the composition that the first gave
         average = np.bincount(place, np.maximum(free[use].sum(axis=0), 0.0), s.complement.shape[1])
-        passed = transmission(s, use, average / average.sum())
+        avg_s = float(average.sum())
+        passed = transmission(s, use, average / avg_s if avg_s > 0.0 else np.full(average.size, 1.0 / max(1, average.size)))
         free[lit], reporter[lit] = free_of_neighbours(s.reporter[lit], passed[lit], s.heavy[lit], expected[lit], neighbours)
     total = free.sum(axis=1)
     lit, use = lit[total[lit] > 0.0], use[total[use] > 0.0]
+    if use.size == 0:
+        return LabelQuantities(reporter, foreign, np.zeros(0, dtype=np.int64), np.zeros((0, len(names))), np.zeros((0, len(names))), {})
     kinds = (np.clip(s.charge, 2, 4) - 2) * 2 + (s.labels > 1)
     kind = np.unique(kinds[use], return_inverse=True)[1]
     share = _isotope_share(s.heavy, 4) * passed[:, 3:7]
-    share /= share.sum(axis=1, keepdims=True)
+    sh_s = share.sum(axis=1, keepdims=True)
+    share = np.where(sh_s > 0.0, share / np.maximum(sh_s, 1e-300), 1.0 / share.shape[1])
     fit = foreign_share(free[use], s.reporter[use], *survey_terms(seen[use], kind), protein[use], precursor[use], s.complement[use], share[use], place)
     foreign[use] = fit.share
     deviation, variance = protein_deviation(fit)

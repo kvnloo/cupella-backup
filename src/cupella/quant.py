@@ -448,27 +448,86 @@ def interference_weighted_precursor_quant(
     return prec_int, interf
 
 
-def delayed_normalize_runs(prot_log2: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, float]]:
-    """Pairwise median-ratio least-squares cross-run normalization (Cox et al. MCP 2014).
+def _shortest_interval_mode_stats_1d(vals: np.ndarray) -> tuple[float, int, int, float]:
+    """Zero-constant Rousseeuw-Leroy shortest-half (`k = n // 2 + 1`, 50% breakdown point) mode and dispersion statistics.
 
-    Avoids singleton-zero and missing-subset bias when run completeness differs across conditions.
+    Strictly antisymmetric (`mode(-x) == -mode(x)` to 0.0 ULP, dispersion even), scale-equivariant, and immune to
+    any <50% tight shifted spike-in or protein-complex subpopulation while rejecting asymmetric shifted tails.
+    Returns `(mode_log2, n, k, raw_width)` where `raw_width` is the shortest k-point interval width
+    (or IQR when `k == n`). Returns `(nan, 0, 0, nan)` if empty or `x[-1] - x[0]` overflows float64.
+    """
+    raw = np.asarray(vals, dtype=np.float64)
+    x = np.sort(raw[np.isfinite(raw)])
+    n = int(x.size)
+    if n == 0:
+        return float("nan"), 0, 0, float("nan")
+    with np.errstate(over="ignore", invalid="ignore"):
+        span = float(x[-1] - x[0])
+    if not math.isfinite(span):
+        return float("nan"), 0, 0, float("nan")
+    k = min(n, max(3, (n // 2) + 1))
+    if k == n:
+        med = 0.5 * float(x[(n - 1) // 2] + x[n // 2])
+        iqr = max(float(x[(3 * n) // 4] - x[n // 4]), 1e-2 * span)
+        return med, n, k, iqr
+    widths = x[k - 1 :] - x[: n - k + 1]
+    min_w = float(np.min(widths))
+    ties = np.flatnonzero(widths <= min_w + 1e-12 * span)
+
+    def _med_at(idx: int) -> float:
+        return 0.5 * float(x[idx + (k - 1) // 2] + x[idx + k // 2])
+
+    j_lo = int(ties[(ties.size - 1) // 2])
+    j_hi = int(ties[ties.size // 2])
+    mode_val = 0.5 * (_med_at(j_lo) + _med_at(j_hi))
+    raw_w = max(min_w, 1e-2 * span)
+    return mode_val, n, k, raw_w
+
+
+def _shortest_interval_mode_and_weight_1d(vals: np.ndarray) -> tuple[float, float]:
+    """Zero-constant Rousseeuw-Leroy shortest-half (k = n // 2 + 1) mode & support-weighted Fisher precision.
+
+    Strictly antisymmetric (`mode(-x) == -mode(x)` and `weight(-x) == weight(x)` to 0.0 ULP).
+    """
+    mode_val, n, _, raw_w = _shortest_interval_mode_stats_1d(vals)
+    if n == 0 or not (math.isfinite(mode_val) and math.isfinite(raw_w)):
+        return float("nan"), 0.0
+    eff_w = max(1e-3, raw_w)
+    return mode_val, float(n) / (eff_w * eff_w)
+
+
+def _shortest_interval_mode_1d(vals: np.ndarray) -> float:
+    """Zero-constant Rousseeuw-Leroy shortest-half (k = n // 2 + 1) mode estimator (`mode(-x) == -mode(x)`)."""
+    return _shortest_interval_mode_stats_1d(vals)[0]
+
+
+def delayed_normalize_runs(prot_log2: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, float]]:
+    """Pairwise shortest-interval-mode cross-run normalization with empirical-Bayes Fisher weights & Huber IRLS.
+
+    Shrinks each edge's per-feature dispersion estimate toward the component's pooled dispersion using
+    `df = max(0, k - 1)` degrees of freedom (preventing low-overlap `n = 1..3` edges from exploding in
+    weight), orders connected components and edges canonically by column content bytes (0.0-ULP exact
+    run-permutation invariance), and down-weights inconsistent cycle edges via symmetric-median MAD Huber IRLS.
     """
     if prot_log2.empty or prot_log2.shape[1] <= 1:
         return prot_log2.copy(), {c: 0.0 for c in prot_log2.columns}
     M = prot_log2.to_numpy(dtype=np.float64)
     n_runs = M.shape[1]
     obs = np.isfinite(M)
-    adj: list[list[tuple[int, float, float]]] = [[] for _ in range(n_runs)]
+    adj: list[list[tuple[int, float, int, int, float]]] = [[] for _ in range(n_runs)]
     for i in range(n_runs):
         for j in range(i + 1, n_runs):
             both = obs[:, i] & obs[:, j]
-            cnt = int(both.sum())
-            if cnt == 0:
+            if not both.any():
                 continue
-            r_ij = float(np.median(M[both, i] - M[both, j]))
-            w_ij = float(np.sqrt(cnt))
-            adj[i].append((j, r_ij, w_ij))
-            adj[j].append((i, -r_ij, w_ij))
+            with np.errstate(over="ignore", invalid="ignore"):
+                diff = M[both, i] - M[both, j]
+            r_ij, cnt, k_eff, raw_w = _shortest_interval_mode_stats_1d(diff)
+            if not (math.isfinite(r_ij) and cnt > 0 and math.isfinite(raw_w)):
+                continue
+            adj[i].append((j, r_ij, cnt, k_eff, raw_w))
+            adj[j].append((i, -r_ij, cnt, k_eff, raw_w))
+    col_keys = [np.where(np.isnan(M[:, r]), np.nan, M[:, r] + 0.0).tobytes() for r in range(n_runs)]
     shifts = np.zeros(n_runs, dtype=np.float64)
     visited = np.zeros(n_runs, dtype=bool)
     for start in range(n_runs):
@@ -480,36 +539,76 @@ def delayed_normalize_runs(prot_log2: pd.DataFrame) -> tuple[pd.DataFrame, dict[
         while q:
             u = q.popleft()
             comp.append(u)
-            for v, _, _ in adj[u]:
+            for v, _, _, _, _ in adj[u]:
                 if not visited[v]:
                     visited[v] = True
                     q.append(v)
-        comp.sort()
-        k = len(comp)
+        comp.sort(key=lambda u: (col_keys[u], u))
+        k_c = len(comp)
         pos = {u: idx for idx, u in enumerate(comp)}
-        L = np.zeros((k + 1, k), dtype=np.float64)
-        rhs = np.zeros(k + 1, dtype=np.float64)
+        edges: list[tuple[int, int, float, int, int, float]] = []
         for u in comp:
             iu = pos[u]
-            for v, r_uv, w_uv in adj[u]:
-                if v <= u:
-                    continue
+            for v, r_uv, cnt, k_eff, raw_w in adj[u]:
                 iv = pos[v]
-                L[iu, iu] += w_uv
-                L[iv, iv] += w_uv
-                L[iu, iv] -= w_uv
-                L[iv, iu] -= w_uv
-                rhs[iu] += w_uv * r_uv
-                rhs[iv] -= w_uv * r_uv
-        L[k, :] = 1.0
-        rhs[k] = 0.0
-        x, _, _, _ = np.linalg.lstsq(L, rhs, rcond=None)
-        x -= float(np.median(x))
+                if iv > iu:
+                    edges.append((iu, iv, r_uv, cnt, k_eff, raw_w))
+        if not edges:
+            continue
+        edges.sort(key=lambda e: (e[0], e[1]))
+        m_e = len(edges)
+        sig_hats = [raw_w * (float(cnt) / float(k_eff)) for _, _, _, cnt, k_eff, raw_w in edges]
+        dense_sigs = [s for s, e in zip(sig_hats, edges) if e[4] >= 3 and s > 0.0 and math.isfinite(s)]
+        if dense_sigs:
+            ds_arr = np.sort(np.asarray(dense_sigs, dtype=np.float64))
+            sig_pool = 0.5 * float(ds_arr[(ds_arr.size - 1) // 2] + ds_arr[ds_arr.size // 2])
+        else:
+            pos_sigs = [s for s in sig_hats if s > 0.0 and math.isfinite(s)]
+            if pos_sigs:
+                ps_arr = np.sort(np.asarray(pos_sigs, dtype=np.float64))
+                sig_pool = 0.5 * float(ps_arr[(ps_arr.size - 1) // 2] + ps_arr[ps_arr.size // 2])
+            else:
+                sig_pool = 1.0
+        s2_pool = sig_pool * sig_pool
+        nu0 = 2.0
+        w_raw = np.empty(m_e, dtype=np.float64)
+        for idx_e, ((_, _, _, cnt, k_eff, _), s_hat) in enumerate(zip(edges, sig_hats)):
+            df = float(max(0, k_eff - 1))
+            s2_eb = (nu0 * s2_pool + df * s_hat * s_hat) / (nu0 + df)
+            w_eff2 = max(1e-30, s2_eb * (float(k_eff) / float(cnt)) ** 2)
+            w_raw[idx_e] = float(cnt) / w_eff2
+        w_base = w_raw / max(1e-30, float(np.max(w_raw)))
+        w_cur = w_base.copy()
+        x = np.zeros(k_c, dtype=np.float64)
+        n_irls = 12 if m_e > k_c - 1 else 1
+        for _ in range(n_irls):
+            A = np.zeros((m_e + 1, k_c), dtype=np.float64)
+            rhs = np.zeros(m_e + 1, dtype=np.float64)
+            for idx_e, (iu, iv, r_uv, _, _, _) in enumerate(edges):
+                sw = math.sqrt(max(1e-18, float(w_cur[idx_e])))
+                A[idx_e, iu] = sw
+                A[idx_e, iv] = -sw
+                rhs[idx_e] = sw * r_uv
+            A[m_e, :] = 1.0
+            rhs[m_e] = 0.0
+            x, _, _, _ = np.linalg.lstsq(A, rhs, rcond=None)
+            if m_e <= k_c - 1:
+                break
+            res = np.array([abs((x[iu] - x[iv]) - r_uv) for iu, iv, r_uv, _, _, _ in edges], dtype=np.float64)
+            ord_r = np.argsort(res, kind="stable")
+            cum_w = np.cumsum(w_base[ord_r])
+            half_w = 0.5 * float(cum_w[-1])
+            i_lo = min(ord_r.size - 1, int(np.searchsorted(cum_w, half_w * (1.0 - 1e-12), side="left")))
+            i_hi = min(ord_r.size - 1, int(np.searchsorted(cum_w, half_w * (1.0 + 1e-12), side="left")))
+            med_r = 0.5 * float(res[ord_r[i_lo]] + res[ord_r[i_hi]])
+            scale = max(1e-3 * max(1.0, sig_pool), 1.4826 * med_r)
+            w_cur = w_base * np.minimum(1.0, scale / np.maximum(res, 1e-12))
+        xs = np.sort(x)
+        x -= 0.5 * float(xs[(k_c - 1) // 2] + xs[k_c // 2])
         for idx, u in enumerate(comp):
             shifts[u] = float(x[idx])
     out = pd.DataFrame(M - shifts[None, :], index=prot_log2.index, columns=prot_log2.columns)
     return out, {c: float(s) for c, s in zip(prot_log2.columns, shifts.tolist())}
-
 
 def build_anndata(
     prot_log2: pd.DataFrame,

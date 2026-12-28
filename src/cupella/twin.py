@@ -179,7 +179,12 @@ def ref_bennett_chernoff(xcorr: float, var: float, peak_max: float = 1.0) -> flo
     return (var / m2) * ((1.0 + u) * math.log1p(u) - u)
 
 
-def ref_laplace_bayes_pg(bfs: Sequence[float], k_razor: int) -> float:
+def ref_laplace_bayes_pg(
+    bfs: Sequence[float],
+    k_razor: int,
+    weights: Sequence[float] | None = None,
+    absent_weight: float | None = None,
+) -> float:
     """Exact Beta(1, 1) Laplace-Bayes marginal log-Bayes-factor via 8-pt Gauss-Legendre quadrature."""
     from scipy.special import roots_jacobi
     gl_x, gl_w = roots_jacobi(8, 0.0, 0.0)
@@ -187,12 +192,14 @@ def ref_laplace_bayes_pg(bfs: Sequence[float], k_razor: int) -> float:
     ws = [float(w) for w in gl_w]
     sw = sum(ws)
     log_w = [math.log(w / sw) for w in ws]
-    n_unobs = max(0, int(k_razor) - len(bfs))
+    w_obs = [1.0] * len(bfs) if weights is None else [float(v) for v in weights]
+    abs_w = float(max(0, int(k_razor) - len(bfs))) if absent_weight is None else float(absent_weight)
     lls = []
     for lw, th in zip(log_w, nodes):
-        acc = lw + n_unobs * math.log(1.0 - th)
-        for bf in bfs:
-            acc += math.log((1.0 - th) + th * float(bf))
+        acc = lw + abs_w * math.log(1.0 - th)
+        for bf, wp in zip(bfs, w_obs):
+            if wp > 0.0:
+                acc += wp * math.log((1.0 - th) + th * float(bf))
         lls.append(acc)
     mx = max(lls)
     return mx + math.log(sum(math.exp(v - mx) for v in lls))
@@ -361,10 +368,7 @@ def ref_evidence(x: np.ndarray, right: np.ndarray, n_steps: int = 64) -> tuple[n
 
 
 def ref_runs_prior(protein: Sequence[Sequence[float]], log_ratio: Sequence[Sequence[float]], searched: Sequence[Sequence[int]]) -> tuple[list[list[float]], list[float], list[float]]:
-    """Prior log odds of every precursor in every run, the grid of effects and their law.
-
-    A precursor with effect b is in run r with log odds protein[r] + b. What run r shows is then 1 - p + p * exp(log_ratio[r]) times as
-    likely as for a precursor that is not there. The prior in run r is the mean of p over the effects, given what all other runs show."""
+    """Prior log odds of every precursor in every run, the grid of effects and their law (similarity-weighted donor runs)."""
     n, runs = len(protein), len(protein[0])
     reach = math.log(max(2, n))
     size = math.ceil(4.0 * reach) + 1
@@ -374,15 +378,22 @@ def ref_runs_prior(protein: Sequence[Sequence[float]], log_ratio: Sequence[Seque
     def chance(i: int, r: int, b: float) -> float:
         return 1.0 / (1.0 + math.exp(-(protein[i][r] + b)))
 
-    def shown(i: int, b: float, leave: int | None = None) -> float:
-        out = 1.0
-        for r in range(runs):
-            if searched[i][r] and r != leave:
-                p = chance(i, r, b)
-                out *= 1.0 - p + p * math.exp(log_ratio[i][r])
-        return out
+    def pres_prob(i: int, r: int) -> float:
+        if not searched[i][r] or not math.isfinite(protein[i][r]):
+            return 0.0
+        lr = log_ratio[i][r]
+        if not math.isfinite(lr):
+            return 1.0 if lr > 0.0 else 0.0
+        z = max(-40.0, min(40.0, protein[i][r] + lr))
+        return 1.0 / (1.0 + math.exp(-z)) if z >= 0.0 else math.exp(z) / (1.0 + math.exp(z))
 
-    rows = [[shown(i, b) for b in effect] for i in range(n)]
+    def shown_one(i: int, r: int, b: float) -> float:
+        if not searched[i][r]:
+            return 0.0
+        p = chance(i, r, b)
+        return math.log(max(1e-300, 1.0 - p + p * math.exp(log_ratio[i][r])))
+
+    rows = [[math.exp(sum(shown_one(i, r, b) for r in range(runs))) for b in effect] for i in range(n)]
     for _ in range(1000):
         sums = [0.0] * size
         for row in rows:
@@ -394,12 +405,40 @@ def ref_runs_prior(protein: Sequence[Sequence[float]], log_ratio: Sequence[Seque
         law = new
         if moved < 1e-3:
             break
+
+    pres = [[pres_prob(i, r) for i in range(n)] for r in range(runs)]
+    donor_w = [[0.0] * runs for _ in range(runs)]
+    for q in range(runs):
+        for s in range(runs):
+            if s == q:
+                continue
+            xs = [pres[q][i] for i in range(n) if searched[i][q] and searched[i][s]]
+            ys = [pres[s][i] for i in range(n) if searched[i][q] and searched[i][s]]
+            cnt = len(xs)
+            if cnt < 2:
+                continue
+            mx, my = sum(xs) / cnt, sum(ys) / cnt
+            vxx = sum((x - mx) ** 2 for x in xs)
+            vyy = sum((y - my) ** 2 for y in ys)
+            vxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+            dot = sum(x * y for x, y in zip(xs, ys))
+            nx2 = sum(x * x for x in xs)
+            ny2 = sum(y * y for y in ys)
+            sim = 0.0
+            if vxx > 1e-12 * cnt and vyy > 1e-12 * cnt:
+                sim = max(0.0, vxy / math.sqrt(vxx * vyy))
+            elif nx2 > 1e-12 and ny2 > 1e-12:
+                sim = max(0.0, dot / math.sqrt(nx2 * ny2))
+            donor_w[q][s] = sim
+
     out = []
     for i in range(n):
         line = []
         for r in range(runs):
-            w = [a * shown(i, b, leave=r) for a, b in zip(law, effect)]
+            acc = [sum(donor_w[r][s] * shown_one(i, s, b) for s in range(runs) if s != r and donor_w[r][s] > 0.0) for b in effect]
+            top = max(acc)
+            w = [a * math.exp(v - top) for a, v in zip(law, acc)]
             there = sum(a * chance(i, r, b) for a, b in zip(w, effect)) / sum(w)
-            line.append(math.log(there) - math.log1p(-there))
+            line.append(math.log(max(1e-300, there)) - math.log(max(1e-300, 1.0 - there)))
         out.append(line)
     return out, effect, law

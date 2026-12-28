@@ -90,100 +90,167 @@ def _softmax(score: np.ndarray, first: np.ndarray, own: np.ndarray) -> np.ndarra
 
 
 def fit_weights(first: np.ndarray, staying: np.ndarray, possible: np.ndarray, evidence: np.ndarray, right: np.ndarray) -> tuple[float, float, float, float]:
-    """Weights of the four kinds of evidence under which phosphates sit on S, T or Y and on no other residue.
+    """Non-negative weights of the four kinds of evidence under which phosphates sit on S, T or Y and on no other residue.
 
-    Like is compared with like: a placement competes with those that keep as many phosphates as tyrosine does. A
-    match that is wrong, or no phosphate (1 - `right`), puts them anywhere. The weights share a common factor, about one
-    half because the b and the y fragment of a bond tell the same, from which each departs as far as the data ask."""
+    Every match competes across ALL candidate placements (both neutral-loss S/T and intact Y) in ONE ungrouped softmax,
+    matching `place_phosphates` identically. Because decoy placements include both `staying = 0` and `staying = 1`
+    carriers on every non-STY residue, cross-competition between pY and S/T neutral-loss channels is calibrated directly.
+    Log-scale parameterization `w_j = exp(clamp(t_0 + t_j, -12, 6)) > 0` guarantees strictly non-negative evidence weights."""
+    del staying
     match = np.repeat(np.arange(first.size - 1), np.diff(first))
-    order = np.lexsort((staying, match))
-    match, possible = match[order], possible[order].astype(bool)
-    column = [evidence[order, j] for j in range(evidence.shape[1])]
-    group = match * 256 + staying[order].astype(np.int64)
-    start = np.flatnonzero(np.concatenate(([True], group[1:] != group[:-1]))) if group.size else np.zeros(0, dtype=np.int64)
+    if match.size == 0:
+        return SiteModel.weights
+    possible_b = possible.astype(bool)
+    column = [evidence[:, j].astype(np.float64) for j in range(evidence.shape[1])]
+    start = np.flatnonzero(np.concatenate(([True], match[1:] != match[:-1])))
     if start.size == 0:
         return SiteModel.weights
-    own = np.repeat(np.arange(start.size), np.diff(np.append(start, group.size)))
-    n, n_possible = np.bincount(own), np.bincount(own, weights=possible.astype(np.float64))
+    own = np.repeat(np.arange(start.size), np.diff(np.append(start, match.size)))
+    n = np.bincount(own)
+    n_possible = np.bincount(own, weights=possible_b.astype(np.float64))
     told = (n_possible > 0) & (n_possible < n)
     if not told.any():
         return SiteModel.weights
     even, of = n_possible / n, match[start]
     sure = right[of]
-    spread = []
-    for x in column:
-        inside = told[own]
-        d = (x - (np.add.reduceat(x, start) / n)[own])[inside]
-        spread.append(max(1e-3, math.sqrt(float((d * d).sum()) / d.size)))
-    unit = 1.0 / np.array(spread)
-
-    def total(w: np.ndarray) -> np.ndarray:
-        return sum(x * float(v) for x, v in zip(column, w))
+    part = told.astype(np.float64)
 
     def weights(t: np.ndarray) -> np.ndarray:
-        return math.exp(min(6.0, float(t[0]))) + unit * t[1:]
+        return np.exp(np.clip(float(t[0]) + t[1:], -12.0, 6.0))
 
-    def share(w: np.ndarray) -> np.ndarray:
-        """How much of what a match says for S, T and Y each of its groups holds."""
-        e = total(w)
-        top = np.full(first.size - 1, -np.inf)
-        np.maximum.at(top, match[possible], e[possible])
-        p = np.where(possible, np.exp(np.minimum(0.0, e - top[match])), 0.0)
-        return np.add.reduceat(p, start) / np.maximum(1e-300, np.bincount(match, weights=p, minlength=first.size - 1))[of]
+    def total(w: np.ndarray) -> np.ndarray:
+        out_s = np.zeros(match.size, dtype=np.float64)
+        for x, v in zip(column, w):
+            out_s += x * float(v)
+        return out_s
 
-    t = np.concatenate(([math.log(0.5)], np.zeros(len(column))))
-    for _ in range(4):
-        part = share(weights(t)) * told
+    def loss(t: np.ndarray) -> tuple[float, np.ndarray]:
+        eta = float(t[0]) + t[1:]
+        w = np.exp(np.clip(eta, -12.0, 6.0))
+        active = ((eta > -12.0) & (eta < 6.0)).astype(np.float64)
+        p = _softmax(total(w), start, own)
+        on = np.add.reduceat(p * possible_b, start)
+        fit = np.maximum(1e-300, sure * on + (1.0 - sure) * even)
+        pull = (part * sure / fit)[own] * p * (possible_b - on[own])
+        g = np.array([-float((x * pull).sum()) for x in column])
+        dw = w * active * g
+        g0 = float(dw.sum()) + (float(t[0]) - math.log(0.5))
+        gj = dw + t[1:]
+        value = -float((part * np.log(fit)).sum()) + 0.5 * (float(t[0]) - math.log(0.5)) ** 2 + 0.5 * float((t[1:] ** 2).sum())
+        return value, np.concatenate(([g0], gj))
 
-        def loss(t: np.ndarray, part: np.ndarray = part) -> tuple[float, np.ndarray]:
-            w = weights(t)
-            p = _softmax(total(w), start, own)
-            on = np.add.reduceat(p * possible, start)
-            fit = np.maximum(1e-300, sure * on + (1.0 - sure) * even)
-            pull = (part * sure / fit)[own] * p * (possible - on[own])
-            g = np.array([-float((x * pull).sum()) for x in column])
-            common = math.exp(min(6.0, float(t[0]))) * float(g.sum()) + (float(t[0]) - math.log(0.5))
-            value = -float((part * np.log(fit)).sum()) + 0.5 * (float(t[0]) - math.log(0.5)) ** 2 + 0.5 * float((t[1:] ** 2).sum())
-            return value, np.concatenate(([common], unit * g + t[1:]))
-
-        t = minimize(loss, t, jac=True, method="L-BFGS-B", options={"maxiter": 300}).x
-    return tuple(float(v) for v in weights(t))
+    t0 = np.concatenate(([math.log(0.5)], np.zeros(len(column), dtype=np.float64)))
+    t_opt = minimize(loss, t0, jac=True, method="L-BFGS-B", options={"maxiter": 300}).x
+    return tuple(float(v) for v in weights(t_opt))
 
 
-def sulfate_share(error_ppm: np.ndarray, mass: np.ndarray, confident: np.ndarray, tol_ppm: float) -> np.ndarray:
+def sulfate_share(
+    error_ppm: np.ndarray, mass: np.ndarray, confident: np.ndarray, tol_ppm: float,
+    rt_min: np.ndarray | None = None,
+) -> np.ndarray:
     """Probability that a match carries a sulfate instead of a phosphate.
 
-    The mass errors of the confident matches of a run are a mixture of four parts with one centre and one spread: the
-    form itself, its sulfate twin 9.5 mDa below, the mirror image of the twin 9.5 mDa above, which no chemistry makes, and an
-    even rest. The mirror image collects the tail of ordinary errors; only what the twin has beyond it is sulfate."""
-    out = np.zeros(error_ppm.size)
+    The mass errors of confident matches are modeled as a physical 5-component mixture selected by exact
+    multi-start marginal log-likelihood:
+      (0) sharp phosphate core N(c, s^2),
+      (1) sharp sulfate twin N(c + d, s^2) at exact -9.515 mDa offset d,
+      (2) sharp mirror image N(c - d, s^2) collecting symmetric tails,
+      (3) broad/drifted phosphate shoulder N(c_b, s_b^2) with s_b >= 1.5*s & |c_b - c| <= 0.72*|d_med|,
+          absorbing asymmetric space-charge drift without attributing broad shoulders to sharp sulfates,
+      (4) uniform background 0.5 / tol_ppm.
+    """
+    out = np.zeros(error_ppm.size, dtype=np.float64)
     known = np.isfinite(error_ppm) & (mass > 0.0)
     fit = known & confident
     if int(fit.sum()) < 20:
         return out
+    err_use = np.asarray(error_ppm, dtype=np.float64).copy()
+    if rt_min is not None:
+        rt_arr = np.asarray(rt_min, dtype=np.float64)
+        ok_rt = fit & np.isfinite(rt_arr)
+        if int(ok_rt.sum()) >= 30 and float(np.std(rt_arr[ok_rt])) > 1e-6:
+            rx_med = float(np.median(rt_arr[ok_rt]))
+            rx = rt_arr[ok_rt] - rx_med
+            ry = err_use[ok_rt] - float(np.median(err_use[ok_rt]))
+            slope = float(np.dot(rx, ry) / max(1e-12, float(np.dot(rx, rx))))
+            err_use = np.where(np.isfinite(rt_arr), err_use - slope * (rt_arr - rx_med), err_use)
     twin = np.where(known, 1e6 * (SULFATE - PHOSPHATE) / np.where(mass > 0.0, mass, 1.0), 0.0)
-    e, d = error_ppm[fit], twin[fit]
-    centre, spread, rest = ext.det_fit_error_core(np.ascontiguousarray(e), tol_ppm)
-    part = np.array([1.0 - rest, rest / 3.0, rest / 3.0, rest / 3.0])
+    e, d = err_use[fit], twin[fit]
+    c0, s0, r0 = ext.det_fit_error_core(np.ascontiguousarray(e), tol_ppm)
+    d_med = abs(float(np.median(d)))
+    inv_rt2pi = 1.0 / math.sqrt(2.0 * math.pi)
 
-    def shares(e: np.ndarray, d: np.ndarray) -> np.ndarray:
-        near = [np.exp(-0.5 * ((e - centre - shift) / spread) ** 2) / (spread * math.sqrt(2.0 * math.pi)) for shift in (0.0, d, -d)]
-        p = part * np.column_stack([*near, np.full(e.size, 0.5 / tol_ppm)])
+    def _run_em(c_init: float, s_init: float, part_init: np.ndarray, allow_broad: bool) -> tuple[float, float, float, float, float, np.ndarray]:
+        centre, spread = float(c_init), max(1e-3 * tol_ppm, float(s_init))
+        c_broad, s_broad = centre, max(2.0 * spread, 1.5)
+        part = part_init.copy()
+
+        def _dens(ev: np.ndarray, dv: np.ndarray) -> np.ndarray:
+            n0 = np.exp(-0.5 * ((ev - centre) / spread) ** 2) * (inv_rt2pi / spread)
+            n1 = np.exp(-0.5 * ((ev - centre - dv) / spread) ** 2) * (inv_rt2pi / spread)
+            n2 = np.exp(-0.5 * ((ev - centre + dv) / spread) ** 2) * (inv_rt2pi / spread)
+            n3 = (np.exp(-0.5 * ((ev - c_broad) / s_broad) ** 2) * (inv_rt2pi / s_broad)) if allow_broad else np.zeros(ev.size, dtype=np.float64)
+            n4 = np.full(ev.size, 0.5 / tol_ppm, dtype=np.float64)
+            return part * np.column_stack([n0, n1, n2, n3, n4])
+
+        for _ in range(500):
+            dens = _dens(e, d)
+            p = dens / np.maximum(1e-300, dens.sum(axis=1, keepdims=True))
+            n_sharp = float(p[:, :3].sum())
+            if not (n_sharp > 0.0):
+                return -1e30, centre, spread, c_broad, s_broad, part
+            c = float((p[:, 0] * e + p[:, 1] * (e - d) + p[:, 2] * (e + d)).sum()) / n_sharp
+            s = math.sqrt(float((p[:, 0] * (e - c) ** 2 + p[:, 1] * (e - c - d) ** 2 + p[:, 2] * (e - c + d) ** 2).sum()) / n_sharp)
+            s = max(1e-3 * tol_ppm, s)
+            if allow_broad:
+                n_b = float(p[:, 3].sum())
+                if n_b > 1e-6:
+                    cb_raw = float((p[:, 3] * e).sum()) / n_b
+                    max_cb = 0.72 * d_med
+                    cb = float(np.clip(cb_raw, c - max_cb, c + max_cb))
+                    sb = max(1.5 * s, math.sqrt(float((p[:, 3] * (e - cb) ** 2).sum()) / n_b))
+                else:
+                    cb, sb = c, max(2.0 * s, 1.5)
+            else:
+                cb, sb = c, max(2.0 * s, 1.5)
+            new = p.mean(axis=0)
+            if not allow_broad:
+                new[3] = 0.0
+                new /= max(1e-300, float(new.sum()))
+            moved = abs(c - centre) + abs(s - spread) + abs(cb - c_broad) + abs(sb - s_broad) + float(np.abs(new - part).sum())
+            centre, spread, c_broad, s_broad, part = c, s, cb, sb, new
+            if moved < 1e-9:
+                break
+        ll = float(np.log(np.maximum(1e-300, _dens(e, d).sum(axis=1))).sum())
+        return ll, centre, spread, c_broad, s_broad, part
+
+    # Multi-start exact marginal log-likelihood:
+    #   Start 1: core from det_fit_error_core + broad phosphate shoulder (handles unimodal & drifted runs).
+    #   Start 2: upper-half core + sharp sulfate twin (handles bimodal 50/50 phosphate+sulfate runs where
+    #            the global 1-Gaussian core starts between the two modes!).
+    rest_c = min(0.85, max(0.05, r0))
+    starts: list[tuple[float, float, np.ndarray, bool]] = [
+        (c0, s0, np.array([1.0 - rest_c, 0.25 * rest_c, 0.25 * rest_c, 0.25 * rest_c, 0.25 * rest_c], dtype=np.float64), True),
+    ]
+    hi_mask = e >= float(np.median(e))
+    if int(hi_mask.sum()) >= 10:
+        c_hi = float(np.median(e[hi_mask]))
+        s_hi = max(0.2, 1.4826 * float(np.median(np.abs(e[hi_mask] - c_hi))))
+        starts.append((c_hi, s_hi, np.array([0.48, 0.44, 0.02, 0.03, 0.03], dtype=np.float64), True))
+
+    best_sol = max((_run_em(*st) for st in starts), key=lambda tup: tup[0])
+    _, centre, spread, c_broad, s_broad, part = best_sol
+
+    def _post(ev: np.ndarray, dv: np.ndarray) -> np.ndarray:
+        n0 = np.exp(-0.5 * ((ev - centre) / spread) ** 2) * (inv_rt2pi / spread)
+        n1 = np.exp(-0.5 * ((ev - centre - dv) / spread) ** 2) * (inv_rt2pi / spread)
+        n2 = np.exp(-0.5 * ((ev - centre + dv) / spread) ** 2) * (inv_rt2pi / spread)
+        n3 = np.exp(-0.5 * ((ev - c_broad) / s_broad) ** 2) * (inv_rt2pi / s_broad)
+        n4 = np.full(ev.size, 0.5 / tol_ppm, dtype=np.float64)
+        p = part * np.column_stack([n0, n1, n2, n3, n4])
         return p / np.maximum(1e-300, p.sum(axis=1, keepdims=True))
 
-    for _ in range(500):
-        p = shares(e, d)
-        n = float(p[:, :3].sum())
-        if not (n > 0.0):
-            return out
-        c = float((p[:, 0] * e + p[:, 1] * (e - d) + p[:, 2] * (e + d)).sum()) / n
-        s = math.sqrt(float((p[:, 0] * (e - c) ** 2 + p[:, 1] * (e - c - d) ** 2 + p[:, 2] * (e - c + d) ** 2).sum()) / n)
-        s, new = max(1e-3 * tol_ppm, s), p.mean(axis=0)
-        moved = abs(c - centre) + abs(s - spread) + float(np.abs(new - part).sum())
-        centre, spread, part = c, s, new
-        if moved < 1e-9:
-            break
-    out[known] = shares(error_ppm[known], twin[known])[:, 1] * max(0.0, 1.0 - part[2] / max(1e-300, part[1]))
+    out[known] = _post(err_use[known], twin[known])[:, 1] * max(0.0, 1.0 - part[2] / max(1e-300, part[1]))
     return out
 
 
@@ -274,10 +341,12 @@ def join_peaks(
         if k_i > 0:
             groups.setdefault((int(peak[i]), k_i), []).append(i)
 
-    # Precompute per-group posteriors P (m, K) and upper-triangle Bayes factors B = K * (P @ P.T).
-    multi: list[tuple[list[int], int, np.ndarray, np.ndarray]] = []
-    bf_list: list[np.ndarray] = []
-    pw_list: list[np.ndarray] = []
+    # Strictly per-peak local-support agreement coupling (zero run-wide pi collapse, zero combinatorial K inflation!).
+    # For peak spectra with normalized posteriors P (m, K) and weighted empirical active site distribution p_bar:
+    #   A_uv = sum_k P_uk P_vk   (exact posterior probability that spectra u and v share the same site),
+    #   B_local_uv = sum_{k: p_bar_k > 0} P_uk P_vk / p_bar_k   (local-support Bayes factor over this peak's active sites only),
+    #   S_uv = (A_uv * B_local_uv) / (A_uv * B_local_uv + (1 - A_uv)).
+    ncols = evidence.shape[1]
     for (_, k_i), idxs in groups.items():
         if len(idxs) < 2:
             continue
@@ -289,37 +358,14 @@ def join_peaks(
             ex = np.exp(np.clip(s - s_max, -700.0, 0.0))
             ex_sum = float(ex.sum())
             P[u] = (ex / ex_sum) if ex_sum > 0.0 else (1.0 / k_i)
-        B = float(k_i) * (P @ P.T)
-        np.clip(B, 0.0, float(k_i), out=B)
         ow_m = own[idxs]
-        iu, iv = np.triu_indices(m, k=1)
-        bf_list.append(B[iu, iv])
-        pw_list.append(ow_m[iu] * ow_m[iv])
-        multi.append((idxs, k_i, B, ow_m))
-
-    if not multi:
-        return out
-
-    # Learn run-wide same-isomer fraction pi via exact 1D EM over all within-peak pairs.
-    b_all = np.concatenate(bf_list)
-    w_all = np.concatenate(pw_list)
-    w_sum = float(w_all.sum())
-    pi = 0.5
-    if w_sum > 0.0:
-        for _ in range(200):
-            num = pi * b_all
-            g = num / (num + (1.0 - pi) + 1e-300)
-            new_pi = float((w_all * g).sum() / w_sum)
-            d_pi = abs(new_pi - pi)
-            pi = min(1.0 - 1e-6, max(1e-6, new_pi))
-            if d_pi < 1e-9:
-                break
-
-    # Pool agreeing partners cleanly per peak.
-    ncols = evidence.shape[1]
-    for idxs, k_i, B, ow_m in multi:
-        m = len(idxs)
-        S = (pi * B) / (pi * B + (1.0 - pi) + 1e-300)
+        ow_sum = float(ow_m.sum())
+        p_bar = (ow_m @ P) / ow_sum if ow_sum > 0.0 else P.mean(axis=0)
+        inv_pbar = np.where(p_bar > 1e-12, 1.0 / np.maximum(p_bar, 1e-12), 0.0)
+        A = np.clip(P @ P.T, 0.0, 1.0)
+        B_loc = np.maximum(0.0, (P * inv_pbar[None, :]) @ P.T)
+        num = A * B_loc
+        S = num / np.maximum(1e-300, num + (1.0 - A))
         np.fill_diagonal(S, 0.0)
         W = S * ow_m[None, :]
         E = np.empty((m, k_i, ncols), dtype=np.float64)
@@ -398,16 +444,20 @@ def compute_global_flr(site_probs: np.ndarray) -> np.ndarray:
 def finalize_phospho_localization(raw_records: list[dict[str, Any]], fdr: float = 0.01, flr: float = 0.01) -> list[dict[str, Any]]:
     """Best placement of every record, its error probability, and the false localization rate of all placements at least as sure.
 
-    `row` holds the q-value of the match (`spectrum_q`) and the probability of a sulfate (`sulfate_prob`). Matches with a
-    single possible placement form a list of their own, so that they do not make room for uncertain sites."""
+    `row` holds the q-value of the match (`spectrum_q`), optional identification PEP (`match_error`), and the probability of a
+    sulfate (`sulfate_prob`). Only matches meeting the identification gate (`spectrum_q <= min(fdr, flr)`) enter the primary
+    global-FLR pool so FDR-rejected rows can never subsidize passing sites."""
     ordered = sorted(
         raw_records,
         key=lambda rec: (str(rec["row"].get("run_id", "")), int(rec["row"].get("spec_idx", 0)), str(rec["row"].get("sequence", "")), int(rec["row"].get("decoy_rank", 0))),
     )
-    listed = max(1e-6, float(fdr), 0.05)
+    id_gate = max(1e-6, min(float(fdr), float(flr)))
+    listed = max(id_gate, float(fdr), float(flr), 0.05)
     out: list[dict[str, Any]] = []
-    single: list[int] = []
-    several: list[int] = []
+    single_id: list[int] = []
+    several_id: list[int] = []
+    single_all: list[int] = []
+    several_all: list[int] = []
     for rec in ordered:
         row, prob, sites = rec["row"], np.asarray(rec["prob"], dtype=np.float64), np.asarray(rec["sites"])
         best = int(np.argmax(prob))
@@ -415,6 +465,8 @@ def finalize_phospho_localization(raw_records: list[dict[str, Any]], fdr: float 
         seq = str(row["sequence"])
         rank = np.sort(np.asarray(rec["score"], dtype=np.float64))
         second = float(np.sort(prob)[-2]) if prob.size > 1 else 0.0
+        match_err = float(np.clip(float(row.get("match_error", 0.0)), 0.0, 1.0))
+        sulf_p = float(np.clip(float(row.get("sulfate_prob", 0.0)), 0.0, 1.0))
         entry = dict(row)
         entry.update({
             "localized_sites_1based": [s + 1 for s in at],
@@ -427,14 +479,30 @@ def finalize_phospho_localization(raw_records: list[dict[str, Any]], fdr: float 
             "n_det_matched": int(rec["own_seen"][best]),
             "n_det_total": int(rec["own"][best]),
             "is_pala_decoy": any(seq[s] == "A" for s in at),
-            "lflr": 1.0 - (1.0 - float(row.get("sulfate_prob", 0.0))) * float(prob[best]),
+            "lflr": 1.0 - (1.0 - match_err) * (1.0 - sulf_p) * float(prob[best]),
             "global_flr": 1.0,
             "passes_flr": False,
         })
-        if bool(row.get("is_target", True)) and not entry["is_pala_decoy"] and float(row.get("spectrum_q", 0.0)) <= listed:
-            (single if prob.size == 1 else several).append(len(out))
+        sq = float(row.get("spectrum_q", 0.0))
+        if bool(row.get("is_target", True)) and not entry["is_pala_decoy"]:
+            if sq <= id_gate:
+                (single_id if prob.size == 1 else several_id).append(len(out))
+            if sq <= listed:
+                (single_all if prob.size == 1 else several_all).append(len(out))
         out.append(entry)
-    for group in (single, several):
+    # 1. Secondary wider-FDR reporting pool (strictly for rows outside id_gate; never overwrites id_gate rows!).
+    id_set = set(single_id) | set(several_id)
+    for group in (single_all, several_all):
+        if not group:
+            continue
+        for i, rate in zip(group, compute_global_flr(np.array([1.0 - out[i]["lflr"] for i in group])).tolist()):
+            if i not in id_set:
+                out[i]["global_flr"] = max(rate, float(out[i].get("spectrum_q", 0.0)))
+                out[i]["passes_flr"] = False
+    # 2. Primary id-gated pool (spectrum_q <= min(fdr, flr)): zero subsidy from FDR-rejected rows!
+    for group in (single_id, several_id):
+        if not group:
+            continue
         for i, rate in zip(group, compute_global_flr(np.array([1.0 - out[i]["lflr"] for i in group])).tolist()):
             out[i]["global_flr"] = max(rate, float(out[i].get("spectrum_q", 0.0)))
             out[i]["passes_flr"] = out[i]["global_flr"] <= flr

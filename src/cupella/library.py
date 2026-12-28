@@ -123,6 +123,8 @@ def _pair_mod_strata_from_mod_seq(mod_seq: list[str], pair_id: np.ndarray, decoy
         return None
     n_p = int(pair_id.max()) + 1
     p_st = np.zeros(n_p, dtype=np.int32)
+    extra_bits: dict[str, int] = {}
+    _mod_re = re.compile(r"\(([^)]+)\)|\[([^\]]+)\]")
     for i in np.flatnonzero(decoy_rank == 0).tolist():
         ms = mod_seq[i]
         bits = 0
@@ -130,6 +132,20 @@ def _pair_mod_strata_from_mod_seq(mod_seq: list[str], pair_id: np.ndarray, decoy
             bits |= 1
         if "UniMod:21" in ms or "79.966" in ms or "Phospho" in ms or "pAla" in ms:
             bits |= 2
+        if "(" in ms or "[" in ms:
+            for m_tok in _mod_re.finditer(ms):
+                tok = (m_tok.group(1) or m_tok.group(2) or "").strip()
+                if not tok:
+                    continue
+                low = tok.lower()
+                if any(k in low for k in ("unimod:4", "carbamidomethyl", "57.021", "unimod:35", "15.9949", "oxidation", "unimod:21", "79.966", "phospho", "pala")):
+                    continue
+                bit = extra_bits.get(tok)
+                if bit is None and len(extra_bits) < 20:
+                    bit = 1 << (2 + len(extra_bits))
+                    extra_bits[tok] = bit
+                if bit is not None:
+                    bits |= bit
         p_st[int(pair_id[i])] = bits
     return p_st[pair_id]
 

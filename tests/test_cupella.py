@@ -52,7 +52,7 @@ def _write_synthetic_mgf(path: Path, n_spec: int, seed: int = 1, plant_seq: str 
 
 
 def test_version_and_api_contract() -> None:
-    assert cupella.__version__ == "0.15.0"
+    assert cupella.__version__ == "0.16.0"
     params = set(inspect.signature(cupella.search).parameters.keys())
     assert params == {"spectra", "fasta", "library", "modifications", "enzyme", "design", "label_impurities", "fdr", "flr", "threads", "decoy_seed"}
 
@@ -366,6 +366,24 @@ def test_picked_protein_group_matches_laplace_bayes_twin() -> None:
         pep_val = np.clip((pd_val / (1.0 - pd_val)) / m_f, 1e-6, 1.0)
         k_bf[vm] = ((1.0 - pep_val) / pep_val) * ((1.0 - pi1) / pi1)
     bf_map = dict(zip(keys, k_bf.tolist()))
+    # Compute rank-symmetric continuous peptide weights (identical to protein_core.hpp!)
+    k_pt = np.zeros(len(keys), dtype=np.float64)
+    for fld in range(5):
+        vm = k_fold == fld
+        if not vm.any():
+            continue
+        tm = ~vm
+        tr_sc = k_sc[tm]
+        ux, inv = np.unique(tr_sc, return_inverse=True)
+        cnt = np.bincount(inv).astype(np.float64)
+        dsum = np.bincount(inv, weights=(~k_ist[tm]).astype(np.float64))
+        iso = isotonic_regression(dsum / cnt, weights=cnt, increasing=False)
+        py_hat = np.clip(iso.x, 0.0, pd_cap)
+        pd_val = np.interp(k_sc[vm], ux, py_hat)
+        k_pt[vm] = 1.0 - np.clip((pd_val / np.maximum(1e-12, 1.0 - pd_val)) / m_f, 0.0, 1.0)
+    op_w_map: dict[int, float] = {}
+    for (o_k, _), pt_v in zip(keys, k_pt.tolist()):
+        op_w_map[o_k] = max(op_w_map.get(o_k, 0.0), pt_v)
     name_to_idx = {nm: idx for idx, nm in enumerate(pnames2)}
     checked_partial = False
     for row in rows2:
@@ -376,8 +394,10 @@ def test_picked_protein_group_matches_laplace_bayes_twin() -> None:
         if len(obs_ops) < len(razor_ops):
             checked_partial = True
         bfs_ref = [bf_map[(o, dr)] for o in obs_ops]
+        w_obs = [op_w_map.get(o, 0.0) ** 2 for o in obs_ops]
+        abs_w = sum(op_w_map.get(o, 0.0) ** 2 for o in razor_ops if (o, dr) not in best_pep)
         s_max = max(best_pep[(o, dr)] for o in obs_ops)
-        expected = twin.ref_laplace_bayes_pg(bfs_ref, len(razor_ops)) + 1e-7 * s_max
+        expected = twin.ref_laplace_bayes_pg(bfs_ref, len(razor_ops), weights=w_obs, absent_weight=abs_w) + 1e-7 * s_max
         assert abs(float(row["score"]) - expected) < 1e-12
     assert checked_partial
 

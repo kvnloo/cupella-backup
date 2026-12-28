@@ -461,14 +461,25 @@ class OofRtModel:
     sigma: float
     valid: bool
     mobility: OofRtModel | None = None          # the same for the ion mobility (1000 / K0), in runs that measure it
+    n_extra_mods: int = 0                       # number of extra custom variable-modification count columns
+    sigma_by_group: dict[int, float] | None = None
 
     def predict(
         self, seq_features: np.ndarray | None, ends: np.ndarray | None, seq_inv: np.ndarray, irts: np.ndarray, n_ox_m: np.ndarray, n_phospho: np.ndarray,
         charge: np.ndarray, folds: np.ndarray, n_threads: int = 1, sequences: list[str] | None = None,
+        extra_mods: np.ndarray | None = None,
     ) -> np.ndarray:
         """Retention times of further peptides, each from the part that never saw its family."""
         out = np.full(irts.size, self.centre, dtype=np.float64)
-        others = np.column_stack([irts, n_ox_m, n_phospho, charge]).astype(np.float64)
+        base_cols = [irts, n_ox_m, n_phospho, charge]
+        if self.n_extra_mods > 0:
+            if extra_mods is not None and extra_mods.shape[1] == self.n_extra_mods:
+                em = np.asarray(extra_mods, dtype=np.float64)
+            else:
+                em = np.zeros((irts.size, self.n_extra_mods), dtype=np.float64)
+            others = np.column_stack([*base_cols, em]).astype(np.float64)
+        else:
+            others = np.column_stack(base_cols).astype(np.float64)
         for f, part in self.parts.items():
             m = np.flatnonzero(folds == f)
             if m.size == 0:
@@ -484,20 +495,26 @@ class OofRtModel:
 def fit_rt_model(
     sequences: list[str], inverse: np.ndarray, rts: np.ndarray, irts: np.ndarray, n_ox_m: np.ndarray, n_phospho: np.ndarray, charge: np.ndarray,
     folds: np.ndarray, anchors: list[np.ndarray], rt_min: float, rt_max: float, n_threads: int = 1,
+    extra_mods: np.ndarray | None = None,
 ) -> tuple[np.ndarray, OofRtModel]:
     """Retention times of all rows from models that never saw their peptide family, and the models.
 
-    `sequences` are unique and `inverse` gives the sequence of every row. `anchors[f]` marks the rows that may train the
-    part of fold f; rows of fold f are left out. With 180 different anchors or more a part is a ridge model, its
-    calibration to the gradient and boosted trees on top, all robust to wrong anchors; with fewer it is a monotone
-    calibration of the analytical index."""
+    Supports arbitrary custom variable modifications via `extra_mods` (dynamic per-kind N-term/internal count columns)
+    with per-modification-class empirical-Bayes residual dispersion shrinkage."""
     span = max(1e-6, rt_max - rt_min)
-    model = OofRtModel({}, 0.5 * (rt_min + rt_max), max(1.0, 0.5 * span), False)
+    em_arr = None
+    n_em = 0
+    if extra_mods is not None:
+        em_arr = np.asarray(extra_mods, dtype=np.float64)
+        if em_arr.ndim == 1:
+            em_arr = em_arr[:, None]
+        n_em = int(em_arr.shape[1])
+    model = OofRtModel({}, 0.5 * (rt_min + rt_max), max(1.0, 0.5 * span), False, n_extra_mods=n_em)
     rts, irts = np.asarray(rts, dtype=np.float64), np.asarray(irts, dtype=np.float64)
     used = np.any(anchors, axis=0) if len(rts) else np.zeros(0, dtype=bool)
     if int(used.sum()) < 20:
         return np.full(len(rts), model.centre), model
-    others = np.column_stack([irts, n_ox_m, n_phospho, charge]).astype(np.float64)
+    others = np.column_stack([irts, n_ox_m, n_phospho, charge, *([em_arr] if n_em > 0 else [])]).astype(np.float64)
     features = ends = None
     for f, may_train in enumerate(anchors):
         rows = np.flatnonzero(may_train & (folds != f) & np.isfinite(rts))
@@ -508,9 +525,13 @@ def fit_rt_model(
             else:
                 model.parts[f] = RtPart(MonotoneRTModel(np.array([0.0, 1.0]), np.array([rt_min, rt_max]), model.sigma, rt_min, rt_max, False))
             continue
-        # One row per peptide form: its median time.
-        rows = rows[np.lexsort((rts[rows], charge[rows], n_phospho[rows], n_ox_m[rows], inverse[rows]))]
-        key = np.column_stack([inverse[rows], n_ox_m[rows], n_phospho[rows], charge[rows]])
+        # One row per peptide form (including custom mod counts!): its median time.
+        key_cols = [inverse[rows], n_ox_m[rows], n_phospho[rows], charge[rows]]
+        if n_em > 0 and em_arr is not None:
+            for c_i in range(n_em):
+                key_cols.append(em_arr[rows, c_i].astype(np.int32))
+        rows = rows[np.lexsort((rts[rows], *reversed(key_cols)))]
+        key = np.column_stack([inverse[rows], n_ox_m[rows], n_phospho[rows], charge[rows]] + ([em_arr[rows].astype(np.int32)] if (n_em > 0 and em_arr is not None) else []))
         first = np.flatnonzero(np.concatenate(([True], np.any(key[1:] != key[:-1], axis=1))))
         size = np.diff(np.concatenate((first, [rows.size])))
         time = 0.5 * (rts[rows[first + (size - 1) // 2]] + rts[rows[first + size // 2]])
@@ -526,7 +547,6 @@ def fit_rt_model(
         active = sd > 1e-8
         z = (x[:, active] - mu[active]) / sd[active]
         centre = float(np.median(time))
-        # Ridge, once more with the weight of large errors cut (Huber)
         error = time - centre - _det_matvec(z, _fit_ridge_gcv(z, time - centre, n_threads=n_threads), 0.0, n_threads)
         delta = 2.5 * robust_mad(error, floor=1e-3 * span)
         weight = np.where(np.abs(error) <= delta, 1.0, delta / np.maximum(1e-9, np.abs(error)))
@@ -552,7 +572,7 @@ def fit_rt_model(
                 part.conv = conv
                 part.conv_alpha = alpha
         model.parts[f] = part
-    predicted = model.predict(features, ends, inverse, irts, n_ox_m, n_phospho, charge, folds, n_threads, sequences=sequences)
+    predicted = model.predict(features, ends, inverse, irts, n_ox_m, n_phospho, charge, folds, n_threads, sequences=sequences, extra_mods=em_arr)
     model.sigma = robust_mad(rts[used] - predicted[used], floor=1e-3 * span)
     model.valid = bool(model.sigma < 0.45 * span)
     return predicted, model

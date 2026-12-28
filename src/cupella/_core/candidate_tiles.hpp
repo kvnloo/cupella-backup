@@ -176,7 +176,7 @@ private:
 namespace tiles {
 
 constexpr double kFixed = 262144.0;              // m/z in units of 2^-18 Da
-constexpr int kBucketShift = 14;                 // buckets of 1/16 Da
+constexpr int kBucketShift = 13;                 // buckets of 1/32 Da
 constexpr double kNat = 1024.0;                  // evidence in units of 2^-10
 constexpr double kSignal = 32768.0;              // signal in units of 2^-15
 constexpr double kCurrent = 1048576.0;           // current in units of 2^-20
@@ -340,16 +340,16 @@ private:
             for (uint32_t b = lo >> kBucketShift; b <= last_bucket; ++b) {
                 const uint32_t base = b << kBucketShift;
                 for (uint32_t e = offset[b], stop = offset[b + 1]; e < stop; ++e) {
-                    // No branch: whether an ion lies inside the range cannot be predicted.
                     const uint32_t at = base + (ion[e].place >> 2), kind = ion[e].place & 3U;
-                    const int32_t in = -static_cast<int32_t>(at - lo <= width && (Charge == 1 || kind != kOther));
+                    if (at - lo > width) continue;
+                    if constexpr (Charge != 1) { if (kind == kOther) continue; }
                     const uint64_t distance = at > centre ? at - centre : centre - at;
                     const uint64_t step = std::min<uint64_t>((distance * peak->steps) >> (31 + Charge), kMassSteps);
                     Sum& s = sum[ion[e].candidate];
-                    s.evidence += (peak->evidence + (mass_evidence[static_cast<size_t>(step)] & kept)) & in;
-                    s.signal += signal & in;
-                    s.current += peak->current & in;
-                    s.hits += hit[kind] & static_cast<uint32_t>(in);
+                    s.evidence += peak->evidence + (mass_evidence[static_cast<size_t>(step)] & kept);
+                    s.signal += signal;
+                    s.current += peak->current;
+                    s.hits += hit[kind];
                 }
             }
         }

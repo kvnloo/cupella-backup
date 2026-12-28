@@ -446,14 +446,39 @@ def predicted_library(
 
     def forms(rows: np.ndarray, sequences: list[str], z_: np.ndarray, displaced: bool = False) -> Any:
         code = kind[rows].astype(np.int64)
-        return ext.MatchTable(np.zeros(rows.size, dtype=np.int32).tolist(), sequences, z_.tolist(), pos[rows].astype(np.int16), mod_masses[code if displaced else mod_kind(code)])
+        return ext.MatchTable(
+            np.zeros(rows.size, dtype=np.int32), sequences, np.ascontiguousarray(z_, dtype=np.int32),
+            pos[rows].astype(np.int16), mod_masses[code if displaced else mod_kind(code)],
+        )
 
     target = member[:, 0]
     family = sequence_cv_group_ids(db.get_target_peps_il(peptide[target].tolist()))
     entry = member.ravel()
     all_seq = db.get_sequences(seq_idx[entry].tolist())
     all_charge = np.repeat(charge, size)
-    share, codes = models.predict_strongest(forms(entry, all_seq, all_charge), np.repeat(model_folds(family), size), *fragment_range, N_IONS, n_threads)
+    folds_m = model_folds(family)
+    _can_dedup = (
+        size > m + 1 and entry.size > 0
+        and np.array_equal(seq_idx[member[:, m + 1 :]], np.broadcast_to(seq_idx[member[:, :1]], (member.shape[0], size - m - 1)))
+        and np.array_equal(pos[member[:, m + 1 :]], np.broadcast_to(pos[member[:, :1]], (member.shape[0], size - m - 1, pos.shape[1])))
+        and np.array_equal(mod_kind(kind[member[:, m + 1 :]]), np.broadcast_to(mod_kind(kind[member[:, :1]]), (member.shape[0], size - m - 1, kind.shape[1])))
+    )
+    if _can_dedup:
+        # Column 0 is target, columns `1..m` are sequence decoys, and all columns `m+1..size-1` (displaced-PTM decoys
+        # under `mod_kind` and/or window-copy decoys) have identical `(sequence, charge, mod_pos, mod_kind)` to column 0.
+        core_w = m + 1
+        extra_w = size - core_w
+        core_member = member[:, :core_w].ravel()
+        core_seq = db.get_sequences(seq_idx[core_member].tolist())
+        core_charge = np.repeat(charge, core_w)
+        c_share, c_codes = models.predict_strongest(forms(core_member, core_seq, core_charge), np.repeat(folds_m, core_w), *fragment_range, N_IONS, n_threads)
+        n_g = member.shape[0]
+        c_share = c_share.reshape(n_g, core_w, N_IONS)
+        c_codes = c_codes.reshape(n_g, core_w, N_IONS)
+        share = np.concatenate([c_share, np.repeat(c_share[:, :1, :], extra_w, axis=1)], axis=1).reshape(-1, N_IONS)
+        codes = np.concatenate([c_codes, np.repeat(c_codes[:, :1, :], extra_w, axis=1)], axis=1).reshape(-1, N_IONS)
+    else:
+        share, codes = models.predict_strongest(forms(entry, all_seq, all_charge), np.repeat(folds_m, size), *fragment_range, N_IONS, n_threads)
     seen = codes > 0
     enough = (seen.sum(axis=1).reshape(-1, size) >= _MIN_LIBRARY_IONS).all(axis=1)
     if not enough.all():
@@ -470,8 +495,20 @@ def predicted_library(
     folds_e = np.repeat(assign_group_folds(family), size)
     times = np.zeros(entry.size, dtype=np.float64)
     mobilities = None if mobility is None else np.full(entry.size, np.nan)
-    ox_e = (mod_kind(kind[entry]) == 1).sum(axis=1).astype(np.int32)
-    ph_e = np.isin(mod_kind(kind[entry]), phos_codes).sum(axis=1).astype(np.int32)
+    _mk_e = mod_kind(kind[entry])
+    ox_e = (_mk_e == 1).sum(axis=1).astype(np.int32)
+    ph_e = np.isin(_mk_e, phos_codes).sum(axis=1).astype(np.int32)
+    _n_ex_need = max(retention.n_extra_mods, 0 if mobility is None else mobility.n_extra_mods)
+    if _n_ex_need > 0:
+        _mp_e = pos[entry]
+        _ex_codes_e = [k for k in range(4, min(64, len(mod_masses))) if float(mod_masses[k]) != 0.0 and k not in phos_codes]
+        _ex_cols_e: list[np.ndarray] = []
+        for _kc in _ex_codes_e:
+            _ex_cols_e.append(((_mk_e == _kc) & (_mp_e == 0)).sum(axis=1).astype(np.float64))
+            _ex_cols_e.append(((_mk_e == _kc) & (_mp_e > 0)).sum(axis=1).astype(np.float64))
+        extra_e = np.column_stack(_ex_cols_e) if _ex_cols_e else None
+    else:
+        extra_e = None
     sidx_e = seq_idx[entry]
     for a in range(0, entry.size, _BLOCK):
         part = slice(a, min(a + _BLOCK, entry.size))
@@ -479,14 +516,15 @@ def predicted_library(
         u_seqs = db.get_sequences(u_si.tolist())
         u_irts = np.asarray(ext.analytical_irts(u_seqs))
         idx_part = u_irts[inv_si]
+        ex_part = None if extra_e is None else extra_e[part]
         times[part] = retention.predict(
             ext.featurize_peptides_rt(u_seqs, n_threads), ext.terminal_hydrophobicity(u_seqs), inv_si, idx_part,
-            ox_e[part], ph_e[part], all_charge[part], folds_e[part], n_threads, sequences=u_seqs,
+            ox_e[part], ph_e[part], all_charge[part], folds_e[part], n_threads, sequences=u_seqs, extra_mods=ex_part,
         ) if retention.valid else idx_part
         if mobility is not None and mobilities is not None:
             mobilities[part] = 1e-3 * mobility.predict(
                 ext.featurize_peptides_rt(u_seqs, n_threads), ext.terminal_hydrophobicity(u_seqs), inv_si, mobility_index(mass[entry[part]], all_charge[part]),
-                ox_e[part], ph_e[part], all_charge[part], folds_e[part], n_threads, sequences=u_seqs,
+                ox_e[part], ph_e[part], all_charge[part], folds_e[part], n_threads, sequences=u_seqs, extra_mods=ex_part,
             )
 
     offset, protein = db.pep_prot_csr()

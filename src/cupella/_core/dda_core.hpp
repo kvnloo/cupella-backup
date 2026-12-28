@@ -885,6 +885,8 @@ inline void compute_dda_ms1_xic(
         out_ppm[i] = 0.0;
         out_log_int[i] = 0.0;
         out_apex_dt[i] = 0.0;
+        if (out_survey != nullptr) out_survey[i] = -1;
+        if (out_span != nullptr) out_span[i] = {-1, -1};
     }
     if (n_hits <= 0 || run.n_spectra <= 0) return;
     const SurveyScans surveys(run);

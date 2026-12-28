@@ -269,7 +269,7 @@ struct GroupEvidence {
 // null, then the best peptide counts. Otherwise the score is the log marginal likelihood ratio
 //   log int_0^1 prod_i [(1 - t) + t BF_i] dt,
 // where t is the share of the group's peptides that are detectable and an unobserved one contributes (1 - t).
-// Peptides more likely right than wrong are used where a group has any, for the target and its decoys alike.
+// Every peptide enters smoothly weighted by w_p = weight[p]^2 in [0, 1], identically for targets and decoys.
 template <size_t Nodes>
 inline GroupEvidence protein_group_evidence(const ProteinGroups& groups, const double* weight, int64_t n_rows, const int32_t* peptide, const int32_t* rank, const double* score,
                                             const double* bayes_factor, int n_decoys, const std::array<double, Nodes>& node, const std::array<double, Nodes>& node_weight,
@@ -292,20 +292,19 @@ inline GroupEvidence protein_group_evidence(const ProteinGroups& groups, const d
 #endif
     for (int32_t g = 0; g < groups.size(); ++g) {
         const int32_t *a = peptides_of.begin(g), *b = peptides_of.end(g);
-        const bool any_likely = std::any_of(a, b, [&](int32_t p) { return weight[p] >= 0.5; });
         for (int r = 0; r < ranks; ++r) {
             std::array<double, Nodes> ll = log_weight;
             double best = -std::numeric_limits<double>::infinity();
-            int used = 0, found = 0;
+            double absent_w = 0.0;
+            int found = 0;
             for (const int32_t* p = a; p != b; ++p) {
-                if (any_likely && weight[*p] < 0.5) continue;
-                ++used;
+                const double wp = weight[*p] * weight[*p];
                 int64_t at = -1;
                 for (int64_t i = row[static_cast<size_t>(*p)]; i < row[static_cast<size_t>(*p) + 1]; ++i) if (rank[i] == r) at = i;
-                if (at < 0) continue;
+                if (at < 0) { absent_w += wp; continue; }
                 ++found;
                 best = std::max(best, score[at]);
-                if (bayes_factor != nullptr) for (size_t k = 0; k < Nodes; ++k) ll[k] += std::log((1.0 - node[k]) + node[k] * bayes_factor[at]);
+                if (bayes_factor != nullptr && wp > 0.0) for (size_t k = 0; k < Nodes; ++k) ll[k] += wp * std::log((1.0 - node[k]) + node[k] * bayes_factor[at]);
             }
             const size_t cell = static_cast<size_t>(g) * static_cast<size_t>(ranks) + static_cast<size_t>(r);
             seen[cell] = found;
@@ -313,7 +312,7 @@ inline GroupEvidence protein_group_evidence(const ProteinGroups& groups, const d
             value[cell] = best;
             if (bayes_factor == nullptr) continue;
             double highest = -std::numeric_limits<double>::infinity(), sum = 0.0;
-            for (size_t k = 0; k < Nodes; ++k) { ll[k] += (used - found) * log_absent[k]; highest = std::max(highest, ll[k]); }
+            for (size_t k = 0; k < Nodes; ++k) { ll[k] += absent_w * log_absent[k]; highest = std::max(highest, ll[k]); }
             for (size_t k = 0; k < Nodes; ++k) sum += std::exp(ll[k] - highest);
             value[cell] = highest + std::log(sum) + 1e-7 * best;
         }

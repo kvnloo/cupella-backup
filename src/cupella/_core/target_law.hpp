@@ -35,7 +35,14 @@ private:
 // best row: what has not been seen among n decoys may still be seen with the next, so the odds stay finite where no decoy comes near the targets.
 struct LineLaw {
     double slope = 0.0, at_zero = -std::numeric_limits<double>::infinity(), gain = 0.0;
-    double operator()(double score) const noexcept { return slope * score + at_zero; }
+    double middle = 0.0, scale = 1.0, q99 = 1e30;
+    static double phi(double u, double cap) noexcept {
+        if (u > cap) return cap + std::log1p(u - cap);
+        if (u < -cap) return -cap - std::log1p(-u - cap);
+        return u;
+    }
+    double coord(double score) const noexcept { return phi((score - middle) / scale, q99); }
+    double operator()(double score) const noexcept { return slope * coord(score) + at_zero; }
 };
 
 inline LineLaw line_law(const std::vector<double>& score, const std::vector<uint8_t>& target, double decoys, [[maybe_unused]] int n_threads) {
@@ -56,7 +63,13 @@ inline LineLaw line_law(const std::vector<double>& score, const std::vector<uint
     std::vector<double> away(chance.size());
     std::transform(chance.begin(), chance.end(), away.begin(), [&](double s) { return std::abs(s - middle); });
     std::nth_element(away.begin(), away.begin() + static_cast<std::ptrdiff_t>(away.size() / 2), away.end());
-    const double scale = std::max(1e-12, away[away.size() / 2]), top = (*std::max_element(fscore.begin(), fscore.end()) - middle) / scale;
+    const double scale = std::max(1e-12, away[away.size() / 2]);
+    std::vector<double> all(fscore);
+    std::sort(all.begin(), all.end());
+    const size_t idx99 = std::min(all.size() - 1, (all.size() * 99) / 100);
+    const double q99 = std::max(4.0, (all[idx99] - middle) / scale);
+    const auto xof = [&](double sc) noexcept { return LineLaw::phi((sc - middle) / scale, q99); };
+    const double top = xof(all.back());
     const TargetLaw law(decoys);
     struct Sums { double gain = 0.0, ga = 0.0, gb = 0.0, haa = 0.0, hab = 0.0, hbb = 0.0; };
     const auto add = [&](Sums& s, double x, bool is_target, double a, double b) {
@@ -72,7 +85,7 @@ inline LineLaw line_law(const std::vector<double>& score, const std::vector<uint
 #endif
         for (int64_t k = 0; k < 64; ++k) {
             Sums s;
-            for (int64_t i = n * k / 64; i < n * (k + 1) / 64; ++i) add(s, (fscore[static_cast<size_t>(i)] - middle) / scale, ftgt[static_cast<size_t>(i)] != 0, a, b);
+            for (int64_t i = n * k / 64; i < n * (k + 1) / 64; ++i) add(s, xof(fscore[static_cast<size_t>(i)]), ftgt[static_cast<size_t>(i)] != 0, a, b);
             part[static_cast<size_t>(k)] = s;
         }
         Sums all;
@@ -83,13 +96,12 @@ inline LineLaw line_law(const std::vector<double>& score, const std::vector<uint
     // To start from: the odds rise as fast as the best decoys become rare, and are even where the labels like it most.
     const size_t few = std::min(chance.size() - 1, static_cast<size_t>(std::ceil(std::sqrt(static_cast<double>(chance.size())))));
     double over = 0.0;
-    for (size_t i = chance.size() - few; i < chance.size(); ++i) over += (chance[i] - chance[chance.size() - 1 - few]) / scale;
-    std::vector<double> all(fscore);
-    std::sort(all.begin(), all.end());
+    const double x_cut = xof(chance[chance.size() - 1 - few]);
+    for (size_t i = chance.size() - few; i < chance.size(); ++i) over += std::max(0.0, xof(chance[i]) - x_cut);
     double a = static_cast<double>(few) / std::max(1e-9, over), b = 0.0;
     Sums now;
     for (int64_t above = 1; above < n; above *= 2) {
-        const double even = -a * (all[static_cast<size_t>(n - above)] - middle) / scale;
+        const double even = -a * xof(all[static_cast<size_t>(n - above)]);
         const Sums s = look(a, even);
         if (s.gain > now.gain) { now = s; b = even; }
     }
@@ -107,7 +119,7 @@ inline LineLaw line_law(const std::vector<double>& score, const std::vector<uint
         now = next;
         if (done) break;
     }
-    return {a / scale, b - a * middle / scale, now.gain};
+    return {a, b, now.gain, middle, scale, q99};
 }
 
 // Log odds that a row is right: the line of its first score, corrected by a weighted sum of its columns.
@@ -150,7 +162,7 @@ public:
             if (!std::isfinite(fv)) { out[k] = -std::numeric_limits<double>::infinity(); continue; }
             const double fvc = std::clamp(fv, -1e30, 1e30);
             const float* const v = x + static_cast<int64_t>(row[k]) * static_cast<int64_t>(d_);
-            double s = line_(fvc) + weight_[d_];
+            double s = (use_line_ ? line_(fvc) : 0.0) + weight_[d_];
             for (size_t j = 0; j < d_; ++j) s += weight_[j] * unit(v[j], j);
             out[k] = s;
         }
@@ -161,6 +173,7 @@ private:
     static constexpr int64_t kTogether = 32;            // rows
     size_t d_;
     LineLaw line_;
+    bool use_line_ = true;
     std::vector<double> mean_, unit_, weight_;          // the last weight is the constant
 
     double unit(float v, size_t j) const noexcept { return std::isfinite(v) ? std::clamp((static_cast<double>(v) - mean_[j]) * unit_[j], -10.0, 10.0) : 0.0; }
@@ -200,96 +213,127 @@ private:
         const size_t c = column.size(), p = c + 1, half = p * (p + 1) / 2;
         if (c == 0) { converged = true; return; }
         const TargetLaw law(decoys);
-        std::vector<double> w(p, 0.0), s(static_cast<size_t>(n));
-        for (size_t k = 0; k < s.size(); ++k) s[k] = line_(first[k]);
         const auto load = [&](int64_t k, double* z) {
             const float* const v = x + static_cast<int64_t>(row[k]) * static_cast<int64_t>(d_);
             for (size_t j = 0; j < c; ++j) z[j] = unit(v[column[j]], column[j]);
             z[c] = 1.0;
         };
-        // Slope of the log likelihood of the labels, and the lower triangle of its curvature.
-        const auto look = [&] {
-            return over_rows(n, std::vector<double>(p + half, 0.0), n_threads, [&](std::vector<double>& t, int64_t a, int64_t b) {
-                std::vector<double> z(static_cast<size_t>(kTogether) * p), hz(static_cast<size_t>(kTogether) * p);
-                for (int64_t k0 = a; k0 < b;) {
-                    size_t m = 0;
-                    for (; k0 < b && m < static_cast<size_t>(kTogether); ++k0) {
-                        double g = 0.0, h = 0.0;
-                        law.slope(s[static_cast<size_t>(k0)], label[static_cast<size_t>(k0)] != 0, g, h);
-                        if (std::abs(g) < 1e-12) continue;                  // certainly chance: its label says nothing
-                        double* const r = z.data() + m * p;
-                        load(k0, r);
-                        for (size_t j = 0; j < p; ++j) { t[j] += g * r[j]; hz[m * p + j] = h * r[j]; }
-                        ++m;
-                    }
-                    double* q = t.data() + p;
-                    for (size_t i = 0; i < p; ++i) {
-                        for (size_t r = 0; r < m; ++r) { const double f = hz[r * p + i]; const double* const v = z.data() + r * p; for (size_t j = 0; j <= i; ++j) q[j] += f * v[j]; }
-                        q += i + 1;
-                    }
-                }
-            });
-        };
-        // Log odds with other weights, and how likely the labels are then.
-        std::vector<double> next(s.size());
-        const auto judge = [&](const std::vector<double>& u) {
-            return over_rows(n, std::array<double, 1>{0.0}, n_threads, [&](std::array<double, 1>& t, int64_t a, int64_t b) {
-                std::vector<double> z(p);
-                for (int64_t k = a; k < b; ++k) {
-                    load(k, z.data());
-                    double v = line_(first[static_cast<size_t>(k)]);
-                    for (size_t j = 0; j < p; ++j) v += u[j] * z[j];
-                    next[static_cast<size_t>(k)] = v;
-                    t[0] += law.gain(v, label[static_cast<size_t>(k)] != 0);
-                }
-            })[0];
-        };
         const auto squares = [&](const std::vector<double>& u) { double q = 0.0; for (size_t j = 0; j < c; ++j) q += u[j] * u[j]; return q; };
-        std::vector<double> l(p * p), u(p), step(p);
-        precision = static_cast<double>(c);             // to start with, the squared corrections sum up to one
-        double value = judge(w);
-        gain = value;
-        for (turns = 1; turns <= 100; ++turns) {
-            const std::vector<double> t = look();
-            // Cholesky factor of curvature + prior.
-            for (size_t i = 0, q = p; i < p; ++i) for (size_t j = 0; j <= i; ++j, ++q) l[i * p + j] = t[q] + (i == j ? (i < c ? precision : 1e-9) : 0.0);
-            for (size_t j = 0; j < p; ++j) {
-                for (size_t i = j; i < p; ++i) {
-                    double v = l[i * p + j];
-                    for (size_t k = 0; k < j; ++k) v -= l[i * p + k] * l[j * p + k];
-                    l[i * p + j] = i == j ? std::sqrt(std::max(1e-300, v)) : v / l[j * p + j];
+
+        struct FitOut {
+            bool use_line = true;
+            std::vector<double> w;
+            double gain = 0.0, precision = 0.0, determined = 0.0;
+            int turns = 0;
+            bool converged = false;
+        };
+
+        auto run_irls = [&](bool use_line) -> FitOut {
+            FitOut res;
+            res.use_line = use_line;
+            res.w.assign(p, 0.0);
+            std::vector<double> s(static_cast<size_t>(n), 0.0), next(static_cast<size_t>(n), 0.0);
+            if (use_line) for (size_t k = 0; k < s.size(); ++k) s[k] = line_(first[k]);
+
+            const auto look = [&] {
+                return over_rows(n, std::vector<double>(p + half, 0.0), n_threads, [&](std::vector<double>& t, int64_t a, int64_t b) {
+                    std::vector<double> z(static_cast<size_t>(kTogether) * p), hz(static_cast<size_t>(kTogether) * p);
+                    for (int64_t k0 = a; k0 < b;) {
+                        size_t m = 0;
+                        for (; k0 < b && m < static_cast<size_t>(kTogether); ++k0) {
+                            double g = 0.0, h = 0.0;
+                            law.slope(s[static_cast<size_t>(k0)], label[static_cast<size_t>(k0)] != 0, g, h);
+                            if (std::abs(g) < 1e-12) continue;
+                            double* const r = z.data() + m * p;
+                            load(k0, r);
+                            for (size_t j = 0; j < p; ++j) { t[j] += g * r[j]; hz[m * p + j] = h * r[j]; }
+                            ++m;
+                        }
+                        double* q = t.data() + p;
+                        for (size_t i = 0; i < p; ++i) {
+                            for (size_t r = 0; r < m; ++r) { const double f = hz[r * p + i]; const double* const v = z.data() + r * p; for (size_t j = 0; j <= i; ++j) q[j] += f * v[j]; }
+                            q += i + 1;
+                        }
+                    }
+                });
+            };
+            const auto judge = [&](const std::vector<double>& u) {
+                return over_rows(n, std::array<double, 1>{0.0}, n_threads, [&](std::array<double, 1>& t, int64_t a, int64_t b) {
+                    std::vector<double> z(p);
+                    for (int64_t k = a; k < b; ++k) {
+                        load(k, z.data());
+                        double v = use_line ? line_(first[static_cast<size_t>(k)]) : 0.0;
+                        for (size_t j = 0; j < p; ++j) v += u[j] * z[j];
+                        next[static_cast<size_t>(k)] = v;
+                        t[0] += law.gain(v, label[static_cast<size_t>(k)] != 0);
+                    }
+                })[0];
+            };
+
+            std::vector<double> l(p * p), u(p), step(p);
+            double prec = static_cast<double>(c);
+            double value = judge(res.w);
+            double det_eff = 0.0;
+            bool conv = false;
+            int trn = 1;
+            for (; trn <= 100; ++trn) {
+                const std::vector<double> t = look();
+                for (size_t i = 0, q = p; i < p; ++i) for (size_t j = 0; j <= i; ++j, ++q) l[i * p + j] = t[q] + (i == j ? (i < c ? prec : 1e-9) : 0.0);
+                for (size_t j = 0; j < p; ++j) {
+                    for (size_t i = j; i < p; ++i) {
+                        double v = l[i * p + j];
+                        for (size_t k = 0; k < j; ++k) v -= l[i * p + k] * l[j * p + k];
+                        l[i * p + j] = i == j ? std::sqrt(std::max(1e-300, v)) : v / l[j * p + j];
+                    }
                 }
+                for (size_t i = 0; i < p; ++i) { double v = t[i] - (i < c ? prec * res.w[i] : 0.0); for (size_t k = 0; k < i; ++k) v -= l[i * p + k] * step[k]; step[i] = v / l[i * p + i]; }
+                for (size_t i = p; i-- > 0;) { double v = step[i]; for (size_t k = i + 1; k < p; ++k) v -= l[k * p + i] * step[k]; step[i] = v / l[i * p + i]; }
+                double open = 0.0;
+                for (size_t e = 0; e < c; ++e) {
+                    std::fill(u.begin(), u.end(), 0.0);
+                    for (size_t i = e; i < p; ++i) { double v = i == e ? 1.0 : 0.0; for (size_t k = e; k < i; ++k) v -= l[i * p + k] * u[k]; u[i] = v / l[i * p + i]; open += u[i] * u[i]; }
+                }
+                det_eff = std::max(0.0, static_cast<double>(c) - prec * open);
+                const double before = value - 0.5 * prec * squares(res.w);
+                double share = 1.0, after = 0.0, found = 0.0;
+                for (int cut = 0; cut < 12; ++cut, share *= 0.5) {
+                    for (size_t j = 0; j < p; ++j) u[j] = res.w[j] + share * step[j];
+                    found = judge(u);
+                    after = found - 0.5 * prec * squares(u);
+                    if (after >= before) break;
+                }
+                if (!(after >= before)) { conv = true; break; }
+                res.w = u;
+                s.swap(next);
+                const bool same = std::abs(found - value) < 1e-2;
+                value = found;
+                const double wider = det_eff / std::max(1e-12, squares(res.w));
+                conv = same && std::abs(std::log(wider / prec)) < 0.05;
+                if (conv || !(det_eff > 1e-3)) { conv = true; break; }
+                prec = wider;
             }
-            for (size_t i = 0; i < p; ++i) { double v = t[i] - (i < c ? precision * w[i] : 0.0); for (size_t k = 0; k < i; ++k) v -= l[i * p + k] * step[k]; step[i] = v / l[i * p + i]; }
-            for (size_t i = p; i-- > 0;) { double v = step[i]; for (size_t k = i + 1; k < p; ++k) v -= l[k * p + i] * step[k]; step[i] = v / l[i * p + i]; }
-            // Of every weight the prior determines precision * its variance, and the labels the rest.
-            double open = 0.0;
-            for (size_t e = 0; e < c; ++e) {
-                std::fill(u.begin(), u.end(), 0.0);
-                for (size_t i = e; i < p; ++i) { double v = i == e ? 1.0 : 0.0; for (size_t k = e; k < i; ++k) v -= l[i * p + k] * u[k]; u[i] = v / l[i * p + i]; open += u[i] * u[i]; }
-            }
-            determined = std::max(0.0, static_cast<double>(c) - precision * open);
-            const double before = value - 0.5 * precision * squares(w);
-            double share = 1.0, after = 0.0, found = 0.0;
-            for (int cut = 0; cut < 12; ++cut, share *= 0.5) {
-                for (size_t j = 0; j < p; ++j) u[j] = w[j] + share * step[j];
-                found = judge(u);
-                after = found - 0.5 * precision * squares(u);
-                if (after >= before) break;
-            }
-            if (!(after >= before)) { converged = true; break; }                        // nothing better is left
-            w = u;
-            s.swap(next);
-            const bool same = std::abs(found - value) < 1e-2;
-            value = found;
-            const double wider = determined / std::max(1e-12, squares(w));
-            converged = same && std::abs(std::log(wider / precision)) < 0.05;
-            if (converged || !(determined > 1e-3)) { converged = true; break; }
-            precision = wider;
-        }
-        gain = value;
-        for (size_t j = 0; j < c; ++j) weight_[column[j]] = w[j];
-        weight_[d_] = w[c];
+            res.gain = value;
+            res.precision = prec;
+            res.determined = det_eff;
+            res.turns = trn;
+            res.converged = conv;
+            return res;
+        };
+
+        // Run both (A) residual around 1D line_law and (B) free-intercept linear TargetLaw from s = 0
+        // (where every subpopulation retains O(1) gradient, eliminating heteroscedastic Pop-B wipeout!).
+        // Pick whichever achieves strictly higher exact TargetLaw log-likelihood (0 trees, 0 extra RAM!).
+        FitOut fit_a = run_irls(true);
+        FitOut fit_b = run_irls(false);
+        const FitOut& best = (fit_b.gain > fit_a.gain + 1e-3) ? fit_b : fit_a;
+        use_line_ = best.use_line;
+        gain = best.gain;
+        precision = best.precision;
+        determined = best.determined;
+        turns = best.turns;
+        converged = best.converged;
+        for (size_t j = 0; j < c; ++j) weight_[column[j]] = best.w[j];
+        weight_[d_] = best.w[c];
     }
 };
 

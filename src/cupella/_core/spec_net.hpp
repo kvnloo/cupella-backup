@@ -19,7 +19,7 @@
 #include <omp.h>
 #endif
 
-#if defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__) && !defined(__SANITIZE_ADDRESS__)
+#if defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__) && defined(__linux__) && defined(__GLIBC__) && !defined(__SANITIZE_ADDRESS__)
 #define CUPELLA_SPEC_CLONES __attribute__((target_clones("default", "avx2", "avx512f"), noinline))
 #else
 #define CUPELLA_SPEC_CLONES

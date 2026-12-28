@@ -1,2597 +1,3224 @@
 {
-  "version": "0.15.0",
-  "base_version": "0.14.0",
-  "base_commit": "6978260415d11e9e12b5b3fcfcd3ff49fcb2ad54",
-  "head_src_tree": "90d123277b902aeeac39baf86aeefce396949b4d",
-  "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
+  "repo": "openevidence/cupella",
+  "tag": "v0.16.0",
+  "base_tag": "v0.15.0",
+  "base_sha": "1df39b850019b7b8608008bf5182edf7e96c8915",
+  "head_src_tree": "5b8f749c9f2f1f9fbb17cd93b5ba23988779caf0",
   "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-  "compile_flags": [
-    "-std=c++20",
-    "-O3",
-    "-ffp-contract=off",
-    "-fvisibility=hidden",
-    "-fopenmp",
-    "-shared",
-    "-fPIC",
-    "-lz"
-  ],
-  "machine": "c3d-standard-60 / c3d-highmem-16 (64 GiB cgroup cap), 8 threads per search, warm local NVMe, exact setup.py -ffp-contract=off",
-  "receipts": {
-    "aif_6run_own_paired": {
-      "name": "aif_6run_own_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v014",
-        "v015"
-      ],
-      "host_cpu_count": 60,
-      "v014": {
-        "p1_T": 616004,
-        "p1_E": 0,
-        "p1_eFDP": 0.0,
-        "p5_T": 693146,
-        "p5_E": 0,
-        "p5_eFDP": 0.0,
-        "pf_T": 86271,
-        "pf_E": 0,
-        "pf_eFDP": 0.0,
-        "pg_T": 9421,
-        "pg_E": 0,
-        "pg_eFDP": 0.0,
-        "wall_s": 1959.92,
-        "vmhwm_mb": 12722.62,
-        "p1_global": 97299,
-        "p1_complete": 73899,
-        "p1_half": 93917,
-        "p1_run_values": 526869,
-        "pg_global": 9421,
-        "mean_jaccard": 0.8778,
-        "n_prot_values": 50949,
-        "n_prot_complete": 8105,
-        "human_n": 5298,
-        "human_bias": 0.0635,
-        "human_iqr": 0.1189,
-        "yeast_n": 2538,
-        "yeast_bias": 0.0039,
-        "yeast_iqr": 0.1936,
-        "ecoli_n": 624,
-        "ecoli_bias": 0.1275,
-        "ecoli_iqr": 0.5418,
-        "shared_human_n": 5205,
-        "shared_human_bias": 0.0634,
-        "shared_human_iqr": 0.1169,
-        "shared_yeast_n": 2474,
-        "shared_yeast_bias": 0.0028,
-        "shared_yeast_iqr": 0.1895,
-        "shared_ecoli_n": 612,
-        "shared_ecoli_bias": 0.1305,
-        "shared_ecoli_iqr": 0.5312
-      },
-      "v015": {
-        "p1_T": 622509,
-        "p1_E": 0,
-        "p1_eFDP": 0.0,
-        "p5_T": 702402,
-        "p5_E": 0,
-        "p5_eFDP": 0.0,
-        "pf_T": 87045,
-        "pf_E": 0,
-        "pf_eFDP": 0.0,
-        "pg_T": 9492,
-        "pg_E": 0,
-        "pg_eFDP": 0.0,
-        "wall_s": 2050.55,
-        "vmhwm_mb": 12738.77,
-        "p1_global": 98256,
-        "p1_complete": 74773,
-        "p1_half": 94825,
-        "p1_run_values": 532274,
-        "pg_global": 9492,
-        "mean_jaccard": 0.8783,
-        "n_prot_values": 51053,
-        "n_prot_complete": 8159,
-        "human_n": 5320,
-        "human_bias": 0.0635,
-        "human_iqr": 0.1191,
-        "yeast_n": 2517,
-        "yeast_bias": 0.0029,
-        "yeast_iqr": 0.1974,
-        "ecoli_n": 632,
-        "ecoli_bias": 0.1304,
-        "ecoli_iqr": 0.5571,
-        "shared_human_n": 5205,
-        "shared_human_bias": 0.0636,
-        "shared_human_iqr": 0.1177,
-        "shared_yeast_n": 2467,
-        "shared_yeast_bias": 0.0029,
-        "shared_yeast_iqr": 0.1925,
-        "shared_ecoli_n": 616,
-        "shared_ecoli_bias": 0.1289,
-        "shared_ecoli_iqr": 0.536
-      }
+  "src_sha256_v016": "7640b37793124a34ce97b4de121dda244a21fc09487f54e9fb730a128ef4dea1",
+  "null_classes": {
+    "depth": "present",
+    "shuffle": "present",
+    "seed": "present",
+    "role_swap": "present",
+    "structureless": "present"
+  },
+  "metrics": [
+    {
+      "name": "relatives.human_vs_ecoli_entrap.disjoint_psm",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "astral_6run_own_paired": {
-      "name": "astral_6run_own_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v015",
-        "v014"
-      ],
-      "host_cpu_count": 60,
-      "v015": {
-        "p1_T": 834683,
-        "p1_E": 0,
-        "p1_eFDP": 0.0,
-        "p5_T": 965199,
-        "p5_E": 0,
-        "p5_eFDP": 0.0,
-        "pf_T": 129434,
-        "pf_E": 0,
-        "pf_eFDP": 0.0,
-        "pg_T": 11893,
-        "pg_E": 0,
-        "pg_eFDP": 0.0,
-        "wall_s": 2481.33,
-        "vmhwm_mb": 18967.6,
-        "p1_global": 135211,
-        "p1_complete": 104874,
-        "p1_half": 131177,
-        "p1_run_values": 749616,
-        "pg_global": 11893,
-        "mean_jaccard": 0.8981,
-        "n_prot_values": 59731,
-        "n_prot_complete": 9402,
-        "human_n": 6223,
-        "human_bias": 0.0469,
-        "human_iqr": 0.1356,
-        "yeast_n": 2907,
-        "yeast_bias": 0.2232,
-        "yeast_iqr": 0.2978,
-        "ecoli_n": 850,
-        "ecoli_bias": 0.4088,
-        "ecoli_iqr": 0.6701,
-        "shared_human_n": 6100,
-        "shared_human_bias": 0.0472,
-        "shared_human_iqr": 0.1323,
-        "shared_yeast_n": 2829,
-        "shared_yeast_bias": 0.2206,
-        "shared_yeast_iqr": 0.2902,
-        "shared_ecoli_n": 835,
-        "shared_ecoli_bias": 0.4047,
-        "shared_ecoli_iqr": 0.6566
-      },
-      "v014": {
-        "p1_T": 829970,
-        "p1_E": 0,
-        "p1_eFDP": 0.0,
-        "p5_T": 961168,
-        "p5_E": 0,
-        "p5_eFDP": 0.0,
-        "pf_T": 128514,
-        "pf_E": 0,
-        "pf_eFDP": 0.0,
-        "pg_T": 11805,
-        "pg_E": 0,
-        "pg_eFDP": 0.0,
-        "wall_s": 2355.95,
-        "vmhwm_mb": 18610.0,
-        "p1_global": 134388,
-        "p1_complete": 104427,
-        "p1_half": 130451,
-        "p1_run_values": 745634,
-        "pg_global": 11805,
-        "mean_jaccard": 0.8991,
-        "n_prot_values": 59712,
-        "n_prot_complete": 9428,
-        "human_n": 6226,
-        "human_bias": 0.0489,
-        "human_iqr": 0.1354,
-        "yeast_n": 2906,
-        "yeast_bias": 0.2329,
-        "yeast_iqr": 0.3002,
-        "ecoli_n": 838,
-        "ecoli_bias": 0.424,
-        "ecoli_iqr": 0.6424,
-        "shared_human_n": 6101,
-        "shared_human_bias": 0.0489,
-        "shared_human_iqr": 0.1328,
-        "shared_yeast_n": 2836,
-        "shared_yeast_bias": 0.2304,
-        "shared_yeast_iqr": 0.2951,
-        "shared_ecoli_n": 825,
-        "shared_ecoli_bias": 0.4182,
-        "shared_ecoli_iqr": 0.635
-      }
+    {
+      "name": "relatives.human_vs_ecoli_entrap.disjoint_pep",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "c3_v015_relatives_usual_sweep": {
-      "name": "c3_v015_relatives_usual_sweep",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "results": {
-        "0.1x_0.001": {
-          "orb_human01": {
-            "psm_T": 173094,
-            "pg_T": 5127,
-            "rel_exch": 0.0
-          },
-          "human_vs_ecoli": {
-            "raw_psm": 0,
-            "disjoint_psm": 0,
-            "disjoint_pep": 0,
-            "raw_pg": 0,
-            "rel_exch": 0.0
-          },
-          "human_vs_yeast": {
-            "raw_psm": 2697,
-            "disjoint_psm": 139,
-            "disjoint_pep": 48,
-            "raw_pg": 134,
-            "rel_exch": 0.058556
-          },
-          "human_vs_pombe": {
-            "raw_psm": 3193,
-            "disjoint_psm": 140,
-            "disjoint_pep": 51,
-            "raw_pg": 140,
-            "rel_exch": 0.030992
-          },
-          "hela_vs_arabidopsis": {
-            "raw_psm": 838,
-            "disjoint_psm": 151,
-            "disjoint_pep": 77,
-            "raw_pg": 175,
-            "rel_exch": 0.056149
-          }
-        },
-        "0.3x_0.003": {
-          "orb_human01": {
-            "psm_T": 173094,
-            "pg_T": 5127,
-            "rel_exch": 0.0
-          },
-          "human_vs_ecoli": {
-            "raw_psm": 0,
-            "disjoint_psm": 0,
-            "disjoint_pep": 0,
-            "raw_pg": 0,
-            "rel_exch": 0.0
-          },
-          "human_vs_yeast": {
-            "raw_psm": 2684,
-            "disjoint_psm": 134,
-            "disjoint_pep": 47,
-            "raw_pg": 134,
-            "rel_exch": 0.060027
-          },
-          "human_vs_pombe": {
-            "raw_psm": 3241,
-            "disjoint_psm": 141,
-            "disjoint_pep": 53,
-            "raw_pg": 142,
-            "rel_exch": 0.037315
-          },
-          "hela_vs_arabidopsis": {
-            "raw_psm": 835,
-            "disjoint_psm": 148,
-            "disjoint_pep": 75,
-            "raw_pg": 175,
-            "rel_exch": 0.056159
-          }
-        },
-        "1x_0.01": {
-          "orb_human01": {
-            "psm_T": 173094,
-            "pg_T": 5127,
-            "rel_exch": 0.0
-          },
-          "human_vs_ecoli": {
-            "raw_psm": 0,
-            "disjoint_psm": 0,
-            "disjoint_pep": 0,
-            "raw_pg": 0,
-            "rel_exch": 0.0
-          },
-          "human_vs_yeast": {
-            "raw_psm": 2674,
-            "disjoint_psm": 133,
-            "disjoint_pep": 45,
-            "raw_pg": 134,
-            "rel_exch": 0.061453
-          },
-          "human_vs_pombe": {
-            "raw_psm": 3229,
-            "disjoint_psm": 133,
-            "disjoint_pep": 53,
-            "raw_pg": 142,
-            "rel_exch": 0.038275
-          },
-          "hela_vs_arabidopsis": {
-            "raw_psm": 840,
-            "disjoint_psm": 151,
-            "disjoint_pep": 77,
-            "raw_pg": 175,
-            "rel_exch": 0.056163
-          }
-        },
-        "3x_0.03": {
-          "orb_human01": {
-            "psm_T": 173094,
-            "pg_T": 5127,
-            "rel_exch": 0.0
-          },
-          "human_vs_ecoli": {
-            "raw_psm": 0,
-            "disjoint_psm": 0,
-            "disjoint_pep": 0,
-            "raw_pg": 0,
-            "rel_exch": 0.0
-          },
-          "human_vs_yeast": {
-            "raw_psm": 2709,
-            "disjoint_psm": 152,
-            "disjoint_pep": 50,
-            "raw_pg": 134,
-            "rel_exch": 0.061918
-          },
-          "human_vs_pombe": {
-            "raw_psm": 3196,
-            "disjoint_psm": 134,
-            "disjoint_pep": 46,
-            "raw_pg": 142,
-            "rel_exch": 0.037434
-          },
-          "hela_vs_arabidopsis": {
-            "raw_psm": 824,
-            "disjoint_psm": 143,
-            "disjoint_pep": 72,
-            "raw_pg": 175,
-            "rel_exch": 0.057469
-          }
-        },
-        "10x_0.1": {
-          "orb_human01": {
-            "psm_T": 173094,
-            "pg_T": 5127,
-            "rel_exch": 0.0
-          },
-          "human_vs_ecoli": {
-            "raw_psm": 0,
-            "disjoint_psm": 0,
-            "disjoint_pep": 0,
-            "raw_pg": 0,
-            "rel_exch": 0.0
-          },
-          "human_vs_yeast": {
-            "raw_psm": 2654,
-            "disjoint_psm": 131,
-            "disjoint_pep": 45,
-            "raw_pg": 134,
-            "rel_exch": 0.061461
-          },
-          "human_vs_pombe": {
-            "raw_psm": 3267,
-            "disjoint_psm": 142,
-            "disjoint_pep": 54,
-            "raw_pg": 142,
-            "rel_exch": 0.037004
-          },
-          "hela_vs_arabidopsis": {
-            "raw_psm": 824,
-            "disjoint_psm": 143,
-            "disjoint_pep": 72,
-            "raw_pg": 175,
-            "rel_exch": 0.05747
-          }
-        }
-      }
+    {
+      "name": "relatives.human_vs_ecoli_entrap.raw_psm",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "dda_astral_6run_paired": {
-      "name": "dda_astral_6run_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v015",
-        "v014"
-      ],
-      "host_cpu_count": 60,
-      "v015": {
-        "prec_total": 81749,
-        "prec_complete": 47086,
-        "prec_half": 67768,
-        "prec_run_values": 385964,
-        "prec_jaccard": 0.7851,
-        "prec_ms2_total": 82462,
-        "prec_ms2_complete": 33552,
-        "prec_ms2_half": 56622,
-        "prec_ms2_run_values": 327997,
-        "prec_ms2_jaccard": 0.6684,
-        "pep_total": 73612,
-        "pep_complete": 43644,
-        "pep_half": 61604,
-        "pep_run_values": 351521,
-        "pep_jaccard": 0.7952,
-        "pg_T": 6923,
-        "pg_global": 6923,
-        "n_prot_values": 35088,
-        "n_prot_complete": 4840,
-        "wall_s": 744.14,
-        "vmhwm_mb": 8613.12,
-        "human_n": 4113,
-        "human_bias": 0.0383,
-        "human_iqr": 0.167,
-        "yeast_n": 1409,
-        "yeast_bias": 0.0983,
-        "yeast_iqr": 0.2971,
-        "ecoli_n": 376,
-        "ecoli_bias": 0.218,
-        "ecoli_iqr": 1.0983,
-        "shared_human_n": 4074,
-        "shared_human_bias": 0.0388,
-        "shared_human_iqr": 0.1656,
-        "shared_yeast_n": 1388,
-        "shared_yeast_bias": 0.0978,
-        "shared_yeast_iqr": 0.2893,
-        "shared_ecoli_n": 374,
-        "shared_ecoli_bias": 0.2137,
-        "shared_ecoli_iqr": 1.0958
-      },
-      "v014": {
-        "prec_total": 81864,
-        "prec_complete": 46358,
-        "prec_half": 66087,
-        "prec_run_values": 379597,
-        "prec_jaccard": 0.7797,
-        "prec_ms2_total": 82748,
-        "prec_ms2_complete": 33572,
-        "prec_ms2_half": 56454,
-        "prec_ms2_run_values": 327657,
-        "prec_ms2_jaccard": 0.6672,
-        "pep_total": 73902,
-        "pep_complete": 42961,
-        "pep_half": 60043,
-        "pep_run_values": 345913,
-        "pep_jaccard": 0.789,
-        "pg_T": 6823,
-        "pg_global": 6823,
-        "n_prot_values": 34006,
-        "n_prot_complete": 4579,
-        "wall_s": 602.74,
-        "vmhwm_mb": 8303.54,
-        "human_n": 4038,
-        "human_bias": 0.0366,
-        "human_iqr": 0.1645,
-        "yeast_n": 1367,
-        "yeast_bias": 0.0831,
-        "yeast_iqr": 0.2829,
-        "ecoli_n": 354,
-        "ecoli_bias": 0.1712,
-        "ecoli_iqr": 0.8607,
-        "shared_human_n": 4010,
-        "shared_human_bias": 0.0368,
-        "shared_human_iqr": 0.1634,
-        "shared_yeast_n": 1359,
-        "shared_yeast_bias": 0.0831,
-        "shared_yeast_iqr": 0.282,
-        "shared_ecoli_n": 353,
-        "shared_ecoli_bias": 0.1716,
-        "shared_ecoli_iqr": 0.8614
-      }
+    {
+      "name": "relatives.human_vs_ecoli_entrap.raw_pg",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "dda_open_part1_paired": {
-      "name": "dda_open_part1_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v014",
-        "v015"
-      ],
-      "host_cpu_count": 60,
-      "v014": {
-        "yeast_2fmol": {
-          "psm_T": 12668,
-          "psm_E": 12,
-          "psm_eFDP": 0.1893,
-          "pf_T": 8785,
-          "pf_E": 7,
-          "pf_eFDP": 0.1592,
-          "pg_T": 1822,
-          "pg_E": 9,
-          "pg_eFDP": 0.9831,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.0,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 9.38,
-          "vmhwm_mb": 1066.17
-        },
-        "yeast_50fmol": {
-          "psm_T": 8994,
-          "psm_E": 11,
-          "psm_eFDP": 0.2443,
-          "pf_T": 5694,
-          "pf_E": 9,
-          "pf_eFDP": 0.3156,
-          "pg_T": 1050,
-          "pg_E": 8,
-          "pg_eFDP": 1.5123,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.0,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 8.56,
-          "vmhwm_mb": 1323.36
-        },
-        "orb_ecoli01": {
-          "psm_T": 46110,
-          "psm_E": 78,
-          "psm_eFDP": 0.3378,
-          "pf_T": 10953,
-          "pf_E": 35,
-          "pf_eFDP": 0.6371,
-          "pg_T": 1453,
-          "pg_E": 29,
-          "pg_eFDP": 3.9136,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.0,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 21.46,
-          "vmhwm_mb": 2099.2
-        },
-        "orb_human01": {
-          "psm_T": 172512,
-          "psm_E": 177,
-          "psm_eFDP": 0.205,
-          "pf_T": 49477,
-          "pf_E": 55,
-          "pf_eFDP": 0.2221,
-          "pg_T": 5118,
-          "pg_E": 40,
-          "pg_eFDP": 1.551,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.0,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 71.12,
-          "vmhwm_mb": 3906.11
-        }
-      },
-      "v015": {
-        "yeast_2fmol": {
-          "psm_T": 12884,
-          "psm_E": 19,
-          "psm_eFDP": 0.2945,
-          "pf_T": 8979,
-          "pf_E": 11,
-          "pf_eFDP": 0.2447,
-          "pg_T": 1823,
-          "pg_E": 10,
-          "pg_eFDP": 1.0911,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.00178,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 10.72,
-          "vmhwm_mb": 1064.53
-        },
-        "yeast_50fmol": {
-          "psm_T": 9131,
-          "psm_E": 11,
-          "psm_eFDP": 0.2406,
-          "pf_T": 5792,
-          "pf_E": 11,
-          "pf_eFDP": 0.3791,
-          "pg_T": 1052,
-          "pg_E": 7,
-          "pg_eFDP": 1.322,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.00185,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 10.01,
-          "vmhwm_mb": 1337.28
-        },
-        "orb_ecoli01": {
-          "psm_T": 46631,
-          "psm_E": 95,
-          "psm_eFDP": 0.4066,
-          "pf_T": 11106,
-          "pf_E": 45,
-          "pf_eFDP": 0.8071,
-          "pg_T": 1460,
-          "pg_E": 30,
-          "pg_eFDP": 4.0268,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.02635,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 26.38,
-          "vmhwm_mb": 2093.68
-        },
-        "orb_human01": {
-          "psm_T": 173094,
-          "psm_E": 232,
-          "psm_eFDP": 0.2677,
-          "pf_T": 49946,
-          "pf_E": 71,
-          "pf_eFDP": 0.2839,
-          "pg_T": 5127,
-          "pg_E": 42,
-          "pg_eFDP": 1.6251,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.01179,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 87.77,
-          "vmhwm_mb": 3896.35
-        }
-      }
+    {
+      "name": "relatives.human_vs_ecoli_entrap.wall_s",
+      "base": 11.9,
+      "head": 12.1,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "dda_open_part2_paired": {
-      "name": "dda_open_part2_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v015",
-        "v014"
-      ],
-      "host_cpu_count": 60,
-      "v015": {
-        "orb_hye_b02": {
-          "psm_T": 170070,
-          "psm_E": 198,
-          "psm_eFDP": 0.2326,
-          "pf_T": 57651,
-          "pf_E": 79,
-          "pf_eFDP": 0.2737,
-          "pg_T": 7071,
-          "pg_E": 39,
-          "pg_eFDP": 1.097,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.01066,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 95.41,
-          "vmhwm_mb": 3958.15
-        },
-        "ttof_guot002": {
-          "psm_T": 38485,
-          "psm_E": 92,
-          "psm_eFDP": 0.477,
-          "pf_T": 24788,
-          "pf_E": 63,
-          "pf_eFDP": 0.507,
-          "pg_T": 3161,
-          "pg_E": 27,
-          "pg_eFDP": 1.6939,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.02265,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 66.84,
-          "vmhwm_mb": 3958.15
-        },
-        "ttof_guot026": {
-          "psm_T": 13580,
-          "psm_E": 73,
-          "psm_eFDP": 1.0694,
-          "pf_T": 8160,
-          "pf_E": 31,
-          "pf_eFDP": 0.7569,
-          "pg_T": 3681,
-          "pg_E": 23,
-          "pg_eFDP": 1.2419,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.007,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 45.51,
-          "vmhwm_mb": 3958.15
-        },
-        "ttof_petrik005": {
-          "psm_T": 17385,
-          "psm_E": 82,
-          "psm_eFDP": 0.9389,
-          "pf_T": 7136,
-          "pf_E": 25,
-          "pf_eFDP": 0.6982,
-          "pg_T": 3540,
-          "pg_E": 32,
-          "pg_eFDP": 1.7917,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.02419,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 67.66,
-          "vmhwm_mb": 3958.15
-        }
-      },
-      "v014": {
-        "orb_hye_b02": {
-          "psm_T": 169372,
-          "psm_E": 166,
-          "psm_eFDP": 0.1958,
-          "pf_T": 57095,
-          "pf_E": 50,
-          "pf_eFDP": 0.175,
-          "pg_T": 7074,
-          "pg_E": 36,
-          "pg_eFDP": 1.0127,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.0,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 78.31,
-          "vmhwm_mb": 3962.15
-        },
-        "ttof_guot002": {
-          "psm_T": 37673,
-          "psm_E": 60,
-          "psm_eFDP": 0.318,
-          "pf_T": 24188,
-          "pf_E": 41,
-          "pf_eFDP": 0.3384,
-          "pg_T": 3081,
-          "pg_E": 30,
-          "pg_eFDP": 1.9286,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.0,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 50.28,
-          "vmhwm_mb": 3962.15
-        },
-        "ttof_guot026": {
-          "psm_T": 12840,
-          "psm_E": 61,
-          "psm_eFDP": 0.9457,
-          "pf_T": 7803,
-          "pf_E": 31,
-          "pf_eFDP": 0.7914,
-          "pg_T": 3617,
-          "pg_E": 32,
-          "pg_eFDP": 1.7539,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.0,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 36.72,
-          "vmhwm_mb": 3962.15
-        },
-        "ttof_petrik005": {
-          "psm_T": 16862,
-          "psm_E": 75,
-          "psm_eFDP": 0.8856,
-          "pf_T": 6961,
-          "pf_E": 31,
-          "pf_eFDP": 0.8867,
-          "pg_T": 3515,
-          "pg_E": 34,
-          "pg_eFDP": 1.916,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.0,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 48.0,
-          "vmhwm_mb": 3962.15
-        }
-      }
+    {
+      "name": "relatives.human_vs_ecoli_entrap.vmhwm_mb",
+      "base": 1623.13,
+      "head": 1634.69,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "dda_open_part3_paired": {
-      "name": "dda_open_part3_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v014",
-        "v015"
-      ],
-      "host_cpu_count": 60,
-      "v014": {
-        "hela_2h_dda": {
-          "psm_T": 65736,
-          "psm_E": 80,
-          "psm_eFDP": 0.2431,
-          "pf_T": 37049,
-          "pf_E": 50,
-          "pf_eFDP": 0.2695,
-          "pg_T": 4726,
-          "pg_E": 51,
-          "pg_eFDP": 2.1352,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.0,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 50.88,
-          "vmhwm_mb": 3498.2,
-          "mode_diag": "dda",
-          "is_dia": false
-        },
-        "hela_4h_dda": {
-          "psm_T": 86450,
-          "psm_E": 70,
-          "psm_eFDP": 0.1618,
-          "pf_T": 48842,
-          "pf_E": 42,
-          "pf_eFDP": 0.1718,
-          "pg_T": 5050,
-          "pg_E": 43,
-          "pg_eFDP": 1.6886,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.0,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 58.58,
-          "vmhwm_mb": 4914.93,
-          "mode_diag": "dda",
-          "is_dia": false
-        },
-        "ttof_plasma008": {
-          "psm_T": 15915,
-          "psm_E": 10,
-          "psm_eFDP": 0.1256,
-          "pf_T": 4459,
-          "pf_E": 0,
-          "pf_eFDP": 0.0,
-          "pg_T": 301,
-          "pg_E": 1,
-          "pg_eFDP": 0.6623,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.0,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 37.17,
-          "vmhwm_mb": 4914.93,
-          "mode_diag": "dda",
-          "is_dia": false
-        }
-      },
-      "v015": {
-        "hela_2h_dda": {
-          "psm_T": 66546,
-          "psm_E": 115,
-          "psm_eFDP": 0.345,
-          "pf_T": 37582,
-          "pf_E": 81,
-          "pf_eFDP": 0.4301,
-          "pg_T": 4760,
-          "pg_E": 49,
-          "pg_eFDP": 2.0378,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.08132,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 61.32,
-          "vmhwm_mb": 3427.61,
-          "mode_diag": "dda",
-          "is_dia": false
-        },
-        "hela_4h_dda": {
-          "psm_T": 87764,
-          "psm_E": 104,
-          "psm_eFDP": 0.2367,
-          "pf_T": 49696,
-          "pf_E": 66,
-          "pf_eFDP": 0.2653,
-          "pg_T": 5077,
-          "pg_E": 44,
-          "pg_eFDP": 1.7184,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.05655,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 72.7,
-          "vmhwm_mb": 4823.41,
-          "mode_diag": "dda",
-          "is_dia": false
-        },
-        "ttof_plasma008": {
-          "psm_T": 16183,
-          "psm_E": 20,
-          "psm_eFDP": 0.2469,
-          "pf_T": 4606,
-          "pf_E": 7,
-          "pf_eFDP": 0.3035,
-          "pg_T": 310,
-          "pg_E": 2,
-          "pg_eFDP": 1.2821,
-          "rel_exchanged": 0.0,
-          "rel_deamidated": 0.07095,
-          "rel_expected": 0.0,
-          "detected_mode": "dda",
-          "wall_s": 55.47,
-          "vmhwm_mb": 4823.41,
-          "mode_diag": "dda",
-          "is_dia": false
-        }
-      }
+    {
+      "name": "relatives.ecoli_vs_human_entrap.disjoint_psm",
+      "base": 340.0,
+      "head": 326.0,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "dda_qe_6run_paired": {
-      "name": "dda_qe_6run_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v014",
-        "v015"
-      ],
-      "host_cpu_count": 60,
-      "v014": {
-        "prec_total": 109238,
-        "prec_complete": 55324,
-        "prec_half": 87573,
-        "prec_run_values": 494581,
-        "prec_jaccard": 0.7425,
-        "prec_ms2_total": 109482,
-        "prec_ms2_complete": 40860,
-        "prec_ms2_half": 74184,
-        "prec_ms2_run_values": 427534,
-        "prec_ms2_jaccard": 0.6465,
-        "pep_total": 88571,
-        "pep_complete": 47573,
-        "pep_half": 71493,
-        "pep_run_values": 407458,
-        "pep_jaccard": 0.7615,
-        "pg_T": 8918,
-        "pg_global": 8918,
-        "n_prot_values": 45419,
-        "n_prot_complete": 6253,
-        "wall_s": 438.06,
-        "vmhwm_mb": 6118.45,
-        "human_n": 5095,
-        "human_bias": 0.0682,
-        "human_iqr": 0.1679,
-        "yeast_n": 2137,
-        "yeast_bias": 0.1624,
-        "yeast_iqr": 0.3728,
-        "ecoli_n": 428,
-        "ecoli_bias": 0.5198,
-        "ecoli_iqr": 1.1912,
-        "shared_human_n": 5076,
-        "shared_human_bias": 0.0683,
-        "shared_human_iqr": 0.1672,
-        "shared_yeast_n": 2131,
-        "shared_yeast_bias": 0.1624,
-        "shared_yeast_iqr": 0.3719,
-        "shared_ecoli_n": 428,
-        "shared_ecoli_bias": 0.5198,
-        "shared_ecoli_iqr": 1.1912
-      },
-      "v015": {
-        "prec_total": 109852,
-        "prec_complete": 56350,
-        "prec_half": 88823,
-        "prec_run_values": 500994,
-        "prec_jaccard": 0.7463,
-        "prec_ms2_total": 110075,
-        "prec_ms2_complete": 40925,
-        "prec_ms2_half": 74463,
-        "prec_ms2_run_values": 429131,
-        "prec_ms2_jaccard": 0.6454,
-        "pep_total": 88763,
-        "pep_complete": 48434,
-        "pep_half": 72555,
-        "pep_run_values": 412439,
-        "pep_jaccard": 0.7664,
-        "pg_T": 8876,
-        "pg_global": 8876,
-        "n_prot_values": 45629,
-        "n_prot_complete": 6230,
-        "wall_s": 574.47,
-        "vmhwm_mb": 6243.24,
-        "human_n": 5121,
-        "human_bias": 0.068,
-        "human_iqr": 0.167,
-        "yeast_n": 2195,
-        "yeast_bias": 0.1739,
-        "yeast_iqr": 0.379,
-        "ecoli_n": 422,
-        "ecoli_bias": 0.4925,
-        "ecoli_iqr": 1.255,
-        "shared_human_n": 5099,
-        "shared_human_bias": 0.0681,
-        "shared_human_iqr": 0.1666,
-        "shared_yeast_n": 2190,
-        "shared_yeast_bias": 0.1736,
-        "shared_yeast_iqr": 0.3784,
-        "shared_ecoli_n": 420,
-        "shared_ecoli_bias": 0.4913,
-        "shared_ecoli_iqr": 1.2499
-      }
+    {
+      "name": "relatives.ecoli_vs_human_entrap.disjoint_pep",
+      "base": 193.0,
+      "head": 189.0,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "dia_lib_core4_paired": {
-      "name": "dia_lib_core4_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v015",
-        "v014"
-      ],
-      "host_cpu_count": 60,
-      "v015": {
-        "swath_lib": {
-          "p1_T": 21970,
-          "p1_E": 21,
-          "p1_eFDP": 0.191,
-          "p5_T": 26034,
-          "p5_E": 233,
-          "p5_eFDP": 1.7741,
-          "pf_T": 21412,
-          "pf_E": 21,
-          "pf_eFDP": 0.196,
-          "pg_T": 2618,
-          "pg_E": 14,
-          "pg_eFDP": 1.0638,
-          "detected_mode": "dia",
-          "wall_s": 235.02,
-          "vmhwm_mb": 5870.6,
-          "r_p_used": 1.0
-        },
-        "hela_lib": {
-          "p1_T": 74306,
-          "p1_E": 70,
-          "p1_eFDP": 0.1882,
-          "p5_T": 83722,
-          "p5_E": 175,
-          "p5_eFDP": 0.4172,
-          "pf_T": 72473,
-          "pf_E": 77,
-          "pf_eFDP": 0.2123,
-          "pg_T": 6614,
-          "pg_E": 79,
-          "pg_eFDP": 2.3607,
-          "detected_mode": "dia",
-          "wall_s": 166.93,
-          "vmhwm_mb": 8138.0,
-          "r_p_used": 1.0
-        },
-        "mouse_lib": {
-          "p1_T": 78914,
-          "p1_E": 61,
-          "p1_eFDP": 0.1545,
-          "p5_T": 90344,
-          "p5_E": 195,
-          "p5_eFDP": 0.4308,
-          "pf_T": 70582,
-          "pf_E": 65,
-          "pf_eFDP": 0.184,
-          "pg_T": 7084,
-          "pg_E": 70,
-          "pg_eFDP": 1.9569,
-          "detected_mode": "dia",
-          "wall_s": 175.62,
-          "vmhwm_mb": 8138.0,
-          "r_p_used": 1.0
-        },
-        "ecoli_lib": {
-          "p1_T": 11079,
-          "p1_E": 33,
-          "p1_eFDP": 0.4614,
-          "p5_T": 12179,
-          "p5_E": 62,
-          "p5_eFDP": 0.7868,
-          "pf_T": 9761,
-          "pf_E": 32,
-          "pf_eFDP": 0.5076,
-          "pg_T": 1562,
-          "pg_E": 34,
-          "pg_eFDP": 4.2607,
-          "detected_mode": "dia",
-          "wall_s": 33.4,
-          "vmhwm_mb": 8138.0,
-          "r_p_used": 1.8067
-        }
-      },
-      "v014": {
-        "swath_lib": {
-          "p1_T": 21962,
-          "p1_E": 23,
-          "p1_eFDP": 0.2092,
-          "p5_T": 26067,
-          "p5_E": 188,
-          "p5_eFDP": 1.4321,
-          "pf_T": 21401,
-          "pf_E": 23,
-          "pf_eFDP": 0.2147,
-          "pg_T": 2599,
-          "pg_E": 12,
-          "pg_eFDP": 0.9192,
-          "detected_mode": "dia",
-          "wall_s": 221.99,
-          "vmhwm_mb": 5954.52,
-          "r_p_used": 1.0
-        },
-        "hela_lib": {
-          "p1_T": 74231,
-          "p1_E": 67,
-          "p1_eFDP": 0.1804,
-          "p5_T": 83825,
-          "p5_E": 180,
-          "p5_eFDP": 0.4285,
-          "pf_T": 72372,
-          "pf_E": 77,
-          "pf_eFDP": 0.2126,
-          "pg_T": 6607,
-          "pg_E": 82,
-          "pg_eFDP": 2.4518,
-          "detected_mode": "dia",
-          "wall_s": 156.81,
-          "vmhwm_mb": 8291.8,
-          "r_p_used": 1.0
-        },
-        "mouse_lib": {
-          "p1_T": 79306,
-          "p1_E": 63,
-          "p1_eFDP": 0.1588,
-          "p5_T": 90677,
-          "p5_E": 186,
-          "p5_eFDP": 0.4094,
-          "pf_T": 70885,
-          "pf_E": 65,
-          "pf_eFDP": 0.1832,
-          "pg_T": 7090,
-          "pg_E": 65,
-          "pg_eFDP": 1.8169,
-          "detected_mode": "dia",
-          "wall_s": 180.81,
-          "vmhwm_mb": 8291.8,
-          "r_p_used": 1.0
-        },
-        "ecoli_lib": {
-          "p1_T": 11102,
-          "p1_E": 35,
-          "p1_eFDP": 0.4882,
-          "p5_T": 12150,
-          "p5_E": 85,
-          "p5_eFDP": 1.0793,
-          "pf_T": 9778,
-          "pf_E": 35,
-          "pf_eFDP": 0.5541,
-          "pg_T": 1561,
-          "pg_E": 33,
-          "pg_eFDP": 4.1405,
-          "detected_mode": "dia",
-          "wall_s": 33.82,
-          "vmhwm_mb": 8291.8,
-          "r_p_used": 1.8067
-        }
-      }
+    {
+      "name": "relatives.ecoli_vs_human_entrap.raw_psm",
+      "base": 415.0,
+      "head": 390.0,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "dia_own_swath_ecoli_seed5_paired": {
-      "name": "dia_own_swath_ecoli_seed5_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v014",
-        "v015"
-      ],
-      "host_cpu_count": 60,
-      "v014": {
-        "swath_own": {
-          "p1_T": 27056,
-          "p1_E": 3,
-          "p1_eFDP": 0.0222,
-          "p5_T": 32851,
-          "p5_E": 15,
-          "p5_eFDP": 0.0913,
-          "pf_T": 22689,
-          "pf_E": 4,
-          "pf_eFDP": 0.0353,
-          "pg_T": 2612,
-          "pg_E": 9,
-          "pg_eFDP": 0.6868,
-          "detected_mode": "dia",
-          "wall_s": 1171.01,
-          "vmhwm_mb": 12030.38
-        },
-        "ecoli_own": {
-          "p1_T": 13099,
-          "p1_E": 30,
-          "p1_eFDP": 0.457,
-          "p5_T": 14331,
-          "p5_E": 40,
-          "p5_eFDP": 0.5567,
-          "pf_T": 11408,
-          "pf_E": 31,
-          "pf_eFDP": 0.542,
-          "pg_T": 1556,
-          "pg_E": 29,
-          "pg_eFDP": 3.6593,
-          "detected_mode": "dia",
-          "wall_s": 92.25,
-          "vmhwm_mb": 12030.38
-        },
-        "ecoli_5seed": {
-          "mean_p1_T": 11147.6,
-          "sd_p1_T": 75.43,
-          "runs_p1_T": [
-            11230,
-            11095,
-            11106,
-            11078,
-            11229
-          ],
-          "flip_prec_pct": 9.789,
-          "flip_pg_pct": 7.858
-        }
-      },
-      "v015": {
-        "swath_own": {
-          "p1_T": 27138,
-          "p1_E": 3,
-          "p1_eFDP": 0.0221,
-          "p5_T": 32773,
-          "p5_E": 16,
-          "p5_eFDP": 0.0976,
-          "pf_T": 22761,
-          "pf_E": 3,
-          "pf_eFDP": 0.0264,
-          "pg_T": 2601,
-          "pg_E": 10,
-          "pg_eFDP": 0.766,
-          "detected_mode": "dia",
-          "wall_s": 1105.4,
-          "vmhwm_mb": 10235.32
-        },
-        "ecoli_own": {
-          "p1_T": 13103,
-          "p1_E": 28,
-          "p1_eFDP": 0.4265,
-          "p5_T": 14380,
-          "p5_E": 38,
-          "p5_eFDP": 0.5271,
-          "pf_T": 11441,
-          "pf_E": 30,
-          "pf_eFDP": 0.5231,
-          "pg_T": 1561,
-          "pg_E": 28,
-          "pg_eFDP": 3.5242,
-          "detected_mode": "dia",
-          "wall_s": 101.87,
-          "vmhwm_mb": 10235.32
-        },
-        "ecoli_5seed": {
-          "mean_p1_T": 11141.6,
-          "sd_p1_T": 60.64,
-          "runs_p1_T": [
-            11212,
-            11103,
-            11113,
-            11079,
-            11201
-          ],
-          "flip_prec_pct": 9.7,
-          "flip_pg_pct": 8.333
-        }
-      }
+    {
+      "name": "relatives.ecoli_vs_human_entrap.raw_pg",
+      "base": 0.0,
+      "head": 44.0,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "diaphos_paired": {
-      "name": "diaphos_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v014",
-        "v015"
-      ],
-      "host_cpu_count": 60,
-      "v014": {
-        "diaphos_mod": {
-          "p1_T": 4358,
-          "p1_E": 6,
-          "p1_eFDP": 1.0541,
-          "p5_T": 5285,
-          "p5_E": 11,
-          "p5_eFDP": 1.5924,
-          "pf_T": 1600,
-          "pf_E": 2,
-          "pf_eFDP": 0.9571,
-          "pg_T": 1116,
-          "pg_E": 3,
-          "pg_eFDP": 2.0554,
-          "detected_mode": "dia",
-          "wall_s": 30.05,
-          "vmhwm_mb": 2622.07,
-          "r_p_used": 0.15,
-          "r_g_used": 0.15,
-          "sites_flr1": 1497,
-          "sites_flr1_E": 3,
-          "sites_flr1_eFDP": 1.5333,
-          "sites_flr5": 2105,
-          "sites_flr5_E": 8,
-          "sites_flr5_eFDP": 2.9027
-        },
-        "diaphos_plain": {
-          "p1_T": 676,
-          "p1_E": 1,
-          "p1_eFDP": 0.2954,
-          "p5_T": 828,
-          "p5_E": 7,
-          "p5_eFDP": 1.6766,
-          "pf_T": 649,
-          "pf_E": 1,
-          "pf_eFDP": 0.3077,
-          "pg_T": 219,
-          "pg_E": 1,
-          "pg_eFDP": 0.9091,
-          "detected_mode": "dia",
-          "wall_s": 129.37,
-          "vmhwm_mb": 7876.67
-        }
-      },
-      "v015": {
-        "diaphos_mod": {
-          "p1_T": 4316,
-          "p1_E": 5,
-          "p1_eFDP": 0.8871,
-          "p5_T": 5266,
-          "p5_E": 14,
-          "p5_eFDP": 2.0328,
-          "pf_T": 1609,
-          "pf_E": 3,
-          "pf_eFDP": 1.4268,
-          "pg_T": 1119,
-          "pg_E": 3,
-          "pg_eFDP": 2.0499,
-          "detected_mode": "dia",
-          "wall_s": 28.89,
-          "vmhwm_mb": 2282.86,
-          "r_p_used": 0.15,
-          "r_g_used": 0.15,
-          "sites_flr1": 1507,
-          "sites_flr1_E": 2,
-          "sites_flr1_eFDP": 1.0161,
-          "sites_flr5": 2121,
-          "sites_flr5_E": 10,
-          "sites_flr5_eFDP": 3.5977
-        },
-        "diaphos_plain": {
-          "p1_T": 676,
-          "p1_E": 1,
-          "p1_eFDP": 0.2954,
-          "p5_T": 828,
-          "p5_E": 7,
-          "p5_eFDP": 1.6766,
-          "pf_T": 649,
-          "pf_E": 1,
-          "pf_eFDP": 0.3077,
-          "pg_T": 219,
-          "pg_E": 1,
-          "pg_eFDP": 0.9091,
-          "detected_mode": "dia",
-          "wall_s": 126.15,
-          "vmhwm_mb": 7810.12
-        }
-      }
+    {
+      "name": "relatives.ecoli_vs_human_entrap.wall_s",
+      "base": 21.93,
+      "head": 21.63,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "exploris4_paired": {
-      "name": "exploris4_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v015",
-        "v014"
-      ],
-      "host_cpu_count": 60,
-      "v015": {
-        "p1_T": 65392,
-        "p1_E": 83,
-        "p1_eFDP": 0.2535,
-        "p5_T": 75176,
-        "p5_E": 263,
-        "p5_eFDP": 0.6973,
-        "pf_T": 60083,
-        "pf_E": 89,
-        "pf_eFDP": 0.2958,
-        "pg_T": 8049,
-        "pg_E": 68,
-        "pg_eFDP": 1.6755,
-        "detected_mode": "dia",
-        "wall_s": 580.57,
-        "vmhwm_mb": 6028.11,
-        "p1_global": 61123,
-        "p1_complete": 49813,
-        "p1_half": 60326,
-        "p1_run_values": 225041,
-        "pg_global": 8117,
-        "mean_jaccard": 0.8879,
-        "n_prot_values": 28254,
-        "n_prot_complete": 6210,
-        "quant_human_n": 5264,
-        "quant_human_bias": 0.0134,
-        "quant_human_iqr": 0.1971,
-        "quant_yeast_n": 831,
-        "quant_yeast_bias": 0.2678,
-        "quant_yeast_iqr": 0.9331,
-        "quant_ecoli_n": 573,
-        "quant_ecoli_bias": 0.4853,
-        "quant_ecoli_iqr": 1.2973,
-        "shared_human_n": 5208,
-        "shared_human_bias": 0.0136,
-        "shared_human_iqr": 0.1956,
-        "shared_yeast_n": 824,
-        "shared_yeast_bias": 0.2603,
-        "shared_yeast_iqr": 0.9233,
-        "shared_ecoli_n": 569,
-        "shared_ecoli_bias": 0.4716,
-        "shared_ecoli_iqr": 1.2378
-      },
-      "v014": {
-        "p1_T": 65351,
-        "p1_E": 82,
-        "p1_eFDP": 0.2506,
-        "p5_T": 75183,
-        "p5_E": 250,
-        "p5_eFDP": 0.6628,
-        "pf_T": 60037,
-        "pf_E": 85,
-        "pf_eFDP": 0.2828,
-        "pg_T": 8002,
-        "pg_E": 59,
-        "pg_eFDP": 1.4638,
-        "detected_mode": "dia",
-        "wall_s": 542.43,
-        "vmhwm_mb": 5998.78,
-        "p1_global": 61071,
-        "p1_complete": 49950,
-        "p1_half": 60281,
-        "p1_run_values": 225154,
-        "pg_global": 8061,
-        "mean_jaccard": 0.8898,
-        "n_prot_values": 28264,
-        "n_prot_complete": 6220,
-        "quant_human_n": 5274,
-        "quant_human_bias": 0.0124,
-        "quant_human_iqr": 0.1909,
-        "quant_yeast_n": 821,
-        "quant_yeast_bias": 0.2823,
-        "quant_yeast_iqr": 0.9341,
-        "quant_ecoli_n": 590,
-        "quant_ecoli_bias": 0.5225,
-        "quant_ecoli_iqr": 1.3037,
-        "shared_human_n": 5215,
-        "shared_human_bias": 0.0123,
-        "shared_human_iqr": 0.1899,
-        "shared_yeast_n": 818,
-        "shared_yeast_bias": 0.2717,
-        "shared_yeast_iqr": 0.9339,
-        "shared_ecoli_n": 589,
-        "shared_ecoli_bias": 0.5181,
-        "shared_ecoli_iqr": 1.297
-      }
+    {
+      "name": "relatives.ecoli_vs_human_entrap.vmhwm_mb",
+      "base": 2393.24,
+      "head": 2348.91,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "hela_own_paired": {
-      "name": "hela_own_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v015",
-        "v014"
-      ],
-      "host_cpu_count": 60,
-      "v015": {
-        "p1_T": 102838,
-        "p1_E": 11,
-        "p1_eFDP": 0.0214,
-        "p5_T": 116988,
-        "p5_E": 54,
-        "p5_eFDP": 0.0923,
-        "pf_T": 86050,
-        "pf_E": 18,
-        "pf_eFDP": 0.0418,
-        "pg_T": 6571,
-        "pg_E": 59,
-        "pg_eFDP": 1.7798,
-        "detected_mode": "dia",
-        "wall_s": 657.48,
-        "vmhwm_mb": 14047.47
-      },
-      "v014": {
-        "p1_T": 101209,
-        "p1_E": 11,
-        "p1_eFDP": 0.0217,
-        "p5_T": 115103,
-        "p5_E": 54,
-        "p5_eFDP": 0.0938,
-        "pf_T": 84949,
-        "pf_E": 15,
-        "pf_eFDP": 0.0353,
-        "pg_T": 6499,
-        "pg_E": 54,
-        "pg_eFDP": 1.6481,
-        "detected_mode": "dia",
-        "wall_s": 549.63,
-        "vmhwm_mb": 12289.76
-      }
+    {
+      "name": "relatives.hela_vs_arabidopsis.disjoint_psm",
+      "base": 151.0,
+      "head": 135.0,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "low_input_tims1_paired": {
-      "name": "low_input_tims1_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v015",
-        "v014"
-      ],
-      "host_cpu_count": 60,
-      "v015": {
-        "p1_T": 7950,
-        "p1_E": 0,
-        "p1_eFDP": 0.0,
-        "p5_T": 9926,
-        "p5_E": 0,
-        "p5_eFDP": 0.0,
-        "pf_T": 7537,
-        "pf_E": 0,
-        "pf_eFDP": 0.0,
-        "pg_T": 1665,
-        "pg_E": 0,
-        "pg_eFDP": 0.0,
-        "wall_s": 1538.06,
-        "vmhwm_mb": 32086.32
-      },
-      "v014": {
-        "p1_T": 5160,
-        "p1_E": 0,
-        "p1_eFDP": 0.0,
-        "p5_T": 6169,
-        "p5_E": 0,
-        "p5_eFDP": 0.0,
-        "pf_T": 5057,
-        "pf_E": 0,
-        "pf_eFDP": 0.0,
-        "pg_T": 1252,
-        "pg_E": 0,
-        "pg_eFDP": 0.0,
-        "wall_s": 2407.84,
-        "vmhwm_mb": 34744.55
-      }
+    {
+      "name": "relatives.hela_vs_arabidopsis.disjoint_pep",
+      "base": 59.0,
+      "head": 52.0,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "low_input_tims2_paired": {
-      "name": "low_input_tims2_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v014",
-        "v015"
-      ],
-      "host_cpu_count": 60,
-      "v014": {
-        "p1_T": 19291,
-        "p1_E": 0,
-        "p1_eFDP": 0.0,
-        "p5_T": 23131,
-        "p5_E": 0,
-        "p5_eFDP": 0.0,
-        "pf_T": 9674,
-        "pf_E": 0,
-        "pf_eFDP": 0.0,
-        "pg_T": 2015,
-        "pg_E": 0,
-        "pg_eFDP": 0.0,
-        "wall_s": 4755.51,
-        "vmhwm_mb": 44308.04,
-        "p1_global": 9658,
-        "p1_complete": 6966,
-        "p1_half": 9658,
-        "p1_run_values": 16624,
-        "pg_global": 2015,
-        "mean_jaccard": 0.7213,
-        "n_prot_values": 3148,
-        "n_prot_complete": 1315
-      },
-      "v015": {
-        "p1_T": 20229,
-        "p1_E": 0,
-        "p1_eFDP": 0.0,
-        "p5_T": 24572,
-        "p5_E": 0,
-        "p5_eFDP": 0.0,
-        "pf_T": 10160,
-        "pf_E": 0,
-        "pf_eFDP": 0.0,
-        "pg_T": 2087,
-        "pg_E": 0,
-        "pg_eFDP": 0.0,
-        "wall_s": 3330.39,
-        "vmhwm_mb": 36000.75,
-        "p1_global": 10116,
-        "p1_complete": 6901,
-        "p1_half": 10116,
-        "p1_run_values": 17017,
-        "pg_global": 2087,
-        "mean_jaccard": 0.6822,
-        "n_prot_values": 3229,
-        "n_prot_complete": 1345
-      }
+    {
+      "name": "relatives.hela_vs_arabidopsis.raw_psm",
+      "base": 840.0,
+      "head": 808.0,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "mouse_own_paired": {
-      "name": "mouse_own_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v014",
-        "v015"
-      ],
-      "host_cpu_count": 60,
-      "v014": {
-        "p1_T": 109489,
-        "p1_E": 11,
-        "p1_eFDP": 0.0201,
-        "p5_T": 127448,
-        "p5_E": 61,
-        "p5_eFDP": 0.0957,
-        "pf_T": 82412,
-        "pf_E": 10,
-        "pf_eFDP": 0.0243,
-        "pg_T": 6998,
-        "pg_E": 37,
-        "pg_eFDP": 1.0519,
-        "detected_mode": "dia",
-        "wall_s": 673.84,
-        "vmhwm_mb": 11618.36
-      },
-      "v015": {
-        "p1_T": 110523,
-        "p1_E": 11,
-        "p1_eFDP": 0.0199,
-        "p5_T": 127189,
-        "p5_E": 59,
-        "p5_eFDP": 0.0927,
-        "pf_T": 83004,
-        "pf_E": 15,
-        "pf_eFDP": 0.0361,
-        "pg_T": 7015,
-        "pg_E": 40,
-        "pg_eFDP": 1.1339,
-        "detected_mode": "dia",
-        "wall_s": 671.27,
-        "vmhwm_mb": 11327.73
-      }
+    {
+      "name": "relatives.hela_vs_arabidopsis.raw_pg",
+      "base": 175.0,
+      "head": 168.0,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "null_mbr_and_tims4_paired": {
-      "name": "null_mbr_and_tims4_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v014",
-        "v015"
-      ],
-      "host_cpu_count": 60,
-      "v014": {
-        "null_mbr": {
-          "p1_T": 92738,
-          "p1_E": 109,
-          "p1_eFDP": 0.2348,
-          "p5_T": 104813,
-          "p5_E": 251,
-          "p5_eFDP": 0.4778,
-          "pf_T": 86794,
-          "pf_E": 119,
-          "pf_eFDP": 0.2738,
-          "pg_T": 9112,
-          "pg_E": 96,
-          "pg_eFDP": 2.0851,
-          "detected_mode": "dia",
-          "wall_s": 465.92,
-          "vmhwm_mb": 7774.7,
-          "mbr_yeast_don": 1346,
-          "mbr_yeast_hela": 11,
-          "mbr_yeast_pct": 0.8172,
-          "mbr_ecoli_don": 850,
-          "mbr_ecoli_hela": 4,
-          "mbr_ecoli_pct": 0.4706,
-          "mbr_entrap_don": 31,
-          "mbr_entrap_hela": 16,
-          "mbr_entrap_pct": 51.6129
-        },
-        "tims_pasef": {
-          "p1_T": 73483,
-          "p1_E": 0,
-          "p1_eFDP": 0.0,
-          "p5_T": 83095,
-          "p5_E": 0,
-          "p5_eFDP": 0.0,
-          "pf_T": 60314,
-          "pf_E": 0,
-          "pf_eFDP": 0.0,
-          "pg_T": 7110,
-          "pg_E": 0,
-          "pg_eFDP": 0.0,
-          "detected_mode": "dia",
-          "wall_s": 547.48,
-          "vmhwm_mb": 13816.83,
-          "p1_global": 65098,
-          "p1_complete": 59590,
-          "p1_half": 64415,
-          "p1_run_values": 252256,
-          "pg_global": 7110,
-          "mean_jaccard": 0.9541,
-          "n_prot_values": 27200,
-          "n_prot_complete": 6667,
-          "wrong_sp_p1": 0,
-          "wrong_sp_pg": 0
-        }
-      },
-      "v015": {
-        "null_mbr": {
-          "p1_T": 92729,
-          "p1_E": 108,
-          "p1_eFDP": 0.2327,
-          "p5_T": 105078,
-          "p5_E": 257,
-          "p5_eFDP": 0.488,
-          "pf_T": 86891,
-          "pf_E": 113,
-          "pf_eFDP": 0.2598,
-          "pg_T": 9127,
-          "pg_E": 117,
-          "pg_eFDP": 2.5314,
-          "detected_mode": "dia",
-          "wall_s": 490.39,
-          "vmhwm_mb": 7724.98,
-          "mbr_yeast_don": 1327,
-          "mbr_yeast_hela": 10,
-          "mbr_yeast_pct": 0.7536,
-          "mbr_ecoli_don": 853,
-          "mbr_ecoli_hela": 4,
-          "mbr_ecoli_pct": 0.4689,
-          "mbr_entrap_don": 38,
-          "mbr_entrap_hela": 18,
-          "mbr_entrap_pct": 47.3684
-        },
-        "tims_pasef": {
-          "p1_T": 73455,
-          "p1_E": 0,
-          "p1_eFDP": 0.0,
-          "p5_T": 83084,
-          "p5_E": 0,
-          "p5_eFDP": 0.0,
-          "pf_T": 60369,
-          "pf_E": 0,
-          "pf_eFDP": 0.0,
-          "pg_T": 7080,
-          "pg_E": 0,
-          "pg_eFDP": 0.0,
-          "detected_mode": "dia",
-          "wall_s": 549.01,
-          "vmhwm_mb": 14371.34,
-          "p1_global": 65129,
-          "p1_complete": 59676,
-          "p1_half": 64465,
-          "p1_run_values": 252476,
-          "pg_global": 7080,
-          "mean_jaccard": 0.9545,
-          "n_prot_values": 27172,
-          "n_prot_complete": 6647,
-          "wrong_sp_p1": 0,
-          "wrong_sp_pg": 0
-        }
-      }
+    {
+      "name": "relatives.hela_vs_arabidopsis.wall_s",
+      "base": 30.63,
+      "head": 29.09,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "nulls_all5_and_lowinput_blanks_paired": {
-      "name": "nulls_all5_and_lowinput_blanks_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v014",
-        "v015"
-      ],
-      "host_cpu_count": 60,
-      "v014": {
-        "c1_depth_ramp_factor": 11.0,
-        "c1_depth_ramp_psm": 0,
-        "c1_depth_ramp_pg": 0,
-        "c2_thread_1t_vs_8t_diff": 0,
-        "c2_dia_lib_n_rows": 13189986,
-        "c2_dia_lib_shuf_diff": 0,
-        "c4_dda_yeast_vs_pyro_p1": 0,
-        "c4_dda_yeast_vs_pyro_pg": 0,
-        "c4_dda_ecoli_vs_pyro_p1": 0,
-        "c4_dda_ecoli_vs_pyro_pg": 0,
-        "c4_dia_ecoli_vs_pyro_p1": 0,
-        "c4_dia_ecoli_vs_pyro_pg": 0,
-        "c4_dia_hela_vs_pyro_p1": 0,
-        "c4_dia_hela_vs_pyro_pg": 0,
-        "c4_astral_shift10_n_win": 293271,
-        "c4_astral_shift10_p1": 0,
-        "c4_astral_shift10_pg": 0,
-        "c5_noise_250_psm": 0,
-        "c5_noise_250_pg": 0,
-        "c5_noise_1000_psm": 0,
-        "c5_noise_1000_pg": 0,
-        "c5_noise_4000_psm": 0,
-        "c5_noise_4000_pg": 0,
-        "c5_lowblank_500_psm": 0,
-        "c5_lowblank_500_pg": 0,
-        "c5_lowblank_1000_psm": 0,
-        "c5_lowblank_1000_pg": 0,
-        "c5_lowblank_2000_psm": 0,
-        "c5_lowblank_2000_pg": 0
-      },
-      "v015": {
-        "c1_depth_ramp_factor": 11.0,
-        "c1_depth_ramp_psm": 0,
-        "c1_depth_ramp_pg": 0,
-        "c2_thread_1t_vs_8t_diff": 0,
-        "c2_dia_lib_n_rows": 13189986,
-        "c2_dia_lib_shuf_diff": 0,
-        "c4_dda_yeast_vs_pyro_p1": 0,
-        "c4_dda_yeast_vs_pyro_pg": 0,
-        "c4_dda_ecoli_vs_pyro_p1": 0,
-        "c4_dda_ecoli_vs_pyro_pg": 0,
-        "c4_dia_ecoli_vs_pyro_p1": 0,
-        "c4_dia_ecoli_vs_pyro_pg": 0,
-        "c4_dia_hela_vs_pyro_p1": 0,
-        "c4_dia_hela_vs_pyro_pg": 0,
-        "c4_astral_shift10_n_win": 293271,
-        "c4_astral_shift10_p1": 0,
-        "c4_astral_shift10_pg": 0,
-        "c5_noise_250_psm": 0,
-        "c5_noise_250_pg": 0,
-        "c5_noise_1000_psm": 0,
-        "c5_noise_1000_pg": 0,
-        "c5_noise_4000_psm": 0,
-        "c5_noise_4000_pg": 0,
-        "c5_lowblank_500_psm": 0,
-        "c5_lowblank_500_pg": 0,
-        "c5_lowblank_1000_psm": 0,
-        "c5_lowblank_1000_pg": 0,
-        "c5_lowblank_2000_psm": 0,
-        "c5_lowblank_2000_pg": 0
-      }
+    {
+      "name": "relatives.hela_vs_arabidopsis.vmhwm_mb",
+      "base": 2793.57,
+      "head": 2794.62,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "pb_plasma1_paired": {
-      "name": "pb_plasma1_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v014",
-        "v015"
-      ],
-      "host_cpu_count": 60,
-      "v014": {
-        "p1_T": 5814,
-        "p1_E": 0,
-        "p1_eFDP": 0.0,
-        "p5_T": 6502,
-        "p5_E": 0,
-        "p5_eFDP": 0.0,
-        "pf_T": 4558,
-        "pf_E": 0,
-        "pf_eFDP": 0.0,
-        "pg_T": 391,
-        "pg_E": 0,
-        "pg_eFDP": 0.0,
-        "wall_s": 540.68,
-        "vmhwm_mb": 13335.75
-      },
-      "v015": {
-        "p1_T": 5716,
-        "p1_E": 0,
-        "p1_eFDP": 0.0,
-        "p5_T": 6365,
-        "p5_E": 0,
-        "p5_eFDP": 0.0,
-        "pf_T": 4508,
-        "pf_E": 0,
-        "pf_eFDP": 0.0,
-        "pg_T": 375,
-        "pg_E": 0,
-        "pg_eFDP": 0.0,
-        "wall_s": 483.37,
-        "vmhwm_mb": 11567.45
-      }
+    {
+      "name": "relatives.human_vs_yeast.disjoint_psm",
+      "base": 133.0,
+      "head": 124.0,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "pb_single1_astral1_aif1_paired": {
-      "name": "pb_single1_astral1_aif1_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v014",
-        "v015"
-      ],
-      "host_cpu_count": 60,
-      "v014": {
-        "single1": {
-          "p1_T": 38602,
-          "p1_E": 0,
-          "p1_eFDP": 0.0,
-          "p5_T": 45527,
-          "p5_E": 0,
-          "p5_eFDP": 0.0,
-          "pf_T": 37161,
-          "pf_E": 0,
-          "pf_eFDP": 0.0,
-          "pg_T": 7686,
-          "pg_E": 0,
-          "pg_eFDP": 0.0,
-          "wall_s": 237.97,
-          "vmhwm_mb": 6051.2
-        },
-        "astral1": {
-          "p1_T": 113451,
-          "p1_E": 0,
-          "p1_eFDP": 0.0,
-          "p5_T": 139945,
-          "p5_E": 0,
-          "p5_eFDP": 0.0,
-          "pf_T": 103244,
-          "pf_E": 0,
-          "pf_eFDP": 0.0,
-          "pg_T": 10534,
-          "pg_E": 0,
-          "pg_eFDP": 0.0,
-          "wall_s": 370.96,
-          "vmhwm_mb": 16562.0
-        },
-        "aif1": {
-          "p1_T": 88831,
-          "p1_E": 0,
-          "p1_eFDP": 0.0,
-          "p5_T": 106258,
-          "p5_E": 0,
-          "p5_eFDP": 0.0,
-          "pf_T": 73091,
-          "pf_E": 0,
-          "pf_eFDP": 0.0,
-          "pg_T": 8630,
-          "pg_E": 0,
-          "pg_eFDP": 0.0,
-          "wall_s": 354.27,
-          "vmhwm_mb": 16562.0
-        }
-      },
-      "v015": {
-        "single1": {
-          "p1_T": 38912,
-          "p1_E": 0,
-          "p1_eFDP": 0.0,
-          "p5_T": 45761,
-          "p5_E": 0,
-          "p5_eFDP": 0.0,
-          "pf_T": 37618,
-          "pf_E": 0,
-          "pf_eFDP": 0.0,
-          "pg_T": 7720,
-          "pg_E": 0,
-          "pg_eFDP": 0.0,
-          "wall_s": 264.99,
-          "vmhwm_mb": 6578.72
-        },
-        "astral1": {
-          "p1_T": 114548,
-          "p1_E": 0,
-          "p1_eFDP": 0.0,
-          "p5_T": 141410,
-          "p5_E": 0,
-          "p5_eFDP": 0.0,
-          "pf_T": 103776,
-          "pf_E": 0,
-          "pf_eFDP": 0.0,
-          "pg_T": 10638,
-          "pg_E": 0,
-          "pg_eFDP": 0.0,
-          "wall_s": 394.2,
-          "vmhwm_mb": 16109.51
-        },
-        "aif1": {
-          "p1_T": 89534,
-          "p1_E": 0,
-          "p1_eFDP": 0.0,
-          "p5_T": 106542,
-          "p5_E": 0,
-          "p5_eFDP": 0.0,
-          "pf_T": 73423,
-          "pf_E": 0,
-          "pf_eFDP": 0.0,
-          "pg_T": 8701,
-          "pg_E": 0,
-          "pg_eFDP": 0.0,
-          "wall_s": 356.86,
-          "vmhwm_mb": 16109.51
-        }
-      }
+    {
+      "name": "relatives.human_vs_yeast.disjoint_pep",
+      "base": 27.0,
+      "head": 22.0,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "pb_zeno1_paired": {
-      "name": "pb_zeno1_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v015",
-        "v014"
-      ],
-      "host_cpu_count": 60,
-      "v015": {
-        "p1_T": 80718,
-        "p1_E": 0,
-        "p1_eFDP": 0.0,
-        "p5_T": 99646,
-        "p5_E": 0,
-        "p5_eFDP": 0.0,
-        "pf_T": 68884,
-        "pf_E": 0,
-        "pf_eFDP": 0.0,
-        "pg_T": 8248,
-        "pg_E": 0,
-        "pg_eFDP": 0.0,
-        "wall_s": 517.08,
-        "vmhwm_mb": 12694.4
-      },
-      "v014": {
-        "p1_T": 80707,
-        "p1_E": 0,
-        "p1_eFDP": 0.0,
-        "p5_T": 99877,
-        "p5_E": 0,
-        "p5_eFDP": 0.0,
-        "pf_T": 68654,
-        "pf_E": 0,
-        "pf_eFDP": 0.0,
-        "pg_T": 8251,
-        "pg_E": 0,
-        "pg_eFDP": 0.0,
-        "wall_s": 502.84,
-        "vmhwm_mb": 11886.53
-      }
+    {
+      "name": "relatives.human_vs_yeast.raw_psm",
+      "base": 2674.0,
+      "head": 2603.0,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "ptm_pxd007058_and_unmod_paired": {
-      "name": "ptm_pxd007058_and_unmod_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v015",
-        "v014"
-      ],
-      "host_cpu_count": 60,
-      "v015": {
-        "pool1_hcdot": {
-          "psm_1pct": 346,
-          "sites_flr1": 213,
-          "sites_flr5": 270,
-          "wall_s": 0.35,
-          "vmhwm_mb": 219.82
-        },
-        "pool2_hcdot": {
-          "psm_1pct": 433,
-          "sites_flr1": 237,
-          "sites_flr5": 286,
-          "wall_s": 0.4,
-          "vmhwm_mb": 248.66
-        },
-        "pool3_hcdot": {
-          "psm_1pct": 379,
-          "sites_flr1": 179,
-          "sites_flr5": 222,
-          "wall_s": 0.33,
-          "vmhwm_mb": 253.14
-        },
-        "unmod_yeast_phospho_sites_1pct": 0,
-        "unmod_yeast_wall_s": 12.2
-      },
-      "v014": {
-        "pool1_hcdot": {
-          "psm_1pct": 344,
-          "sites_flr1": 213,
-          "sites_flr5": 266,
-          "wall_s": 0.29,
-          "vmhwm_mb": 219.91
-        },
-        "pool2_hcdot": {
-          "psm_1pct": 387,
-          "sites_flr1": 221,
-          "sites_flr5": 273,
-          "wall_s": 1.53,
-          "vmhwm_mb": 251.29
-        },
-        "pool3_hcdot": {
-          "psm_1pct": 349,
-          "sites_flr1": 181,
-          "sites_flr5": 228,
-          "wall_s": 1.02,
-          "vmhwm_mb": 251.29
-        },
-        "unmod_yeast_phospho_sites_1pct": 0,
-        "unmod_yeast_wall_s": 10.76
-      }
+    {
+      "name": "relatives.human_vs_yeast.raw_pg",
+      "base": 134.0,
+      "head": 136.0,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "relatives_wrong_species_a_paired": {
-      "name": "relatives_wrong_species_a_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v014",
-        "v015"
-      ],
-      "host_cpu_count": 60,
-      "v014": {
-        "human_vs_ecoli_entrap": {
-          "raw_psm": 0,
-          "disjoint_psm": 0,
-          "raw_pep": 0,
-          "disjoint_pep": 0,
-          "raw_pg": 0,
-          "rel_exchanged": 0.0,
-          "rel_expected": 0.0,
-          "wall_s": 6.57,
-          "vmhwm_mb": 1623.52
-        },
-        "ecoli_vs_human_entrap": {
-          "raw_psm": 161,
-          "disjoint_psm": 138,
-          "raw_pep": 69,
-          "disjoint_pep": 65,
-          "raw_pg": 0,
-          "rel_exchanged": 0.0,
-          "rel_expected": 0.0,
-          "wall_s": 17.81,
-          "vmhwm_mb": 2336.1
-        },
-        "hela_vs_arabidopsis": {
-          "raw_psm": 976,
-          "disjoint_psm": 310,
-          "raw_pep": 389,
-          "disjoint_pep": 109,
-          "raw_pg": 177,
-          "rel_exchanged": 0.0,
-          "rel_expected": 0.0,
-          "wall_s": 23.51,
-          "vmhwm_mb": 2796.81
-        }
-      },
-      "v015": {
-        "human_vs_ecoli_entrap": {
-          "raw_psm": 0,
-          "disjoint_psm": 0,
-          "raw_pep": 0,
-          "disjoint_pep": 0,
-          "raw_pg": 0,
-          "rel_exchanged": 0.0,
-          "rel_expected": 0.0,
-          "wall_s": 11.85,
-          "vmhwm_mb": 1621.46
-        },
-        "ecoli_vs_human_entrap": {
-          "raw_psm": 415,
-          "disjoint_psm": 340,
-          "raw_pep": 205,
-          "disjoint_pep": 193,
-          "raw_pg": 0,
-          "rel_exchanged": 0.0,
-          "rel_expected": 0.0,
-          "wall_s": 21.91,
-          "vmhwm_mb": 2341.97
-        },
-        "hela_vs_arabidopsis": {
-          "raw_psm": 840,
-          "disjoint_psm": 151,
-          "raw_pep": 368,
-          "disjoint_pep": 59,
-          "raw_pg": 175,
-          "rel_exchanged": 0.056163,
-          "rel_expected": 45.3,
-          "wall_s": 30.61,
-          "vmhwm_mb": 2805.47
-        }
-      }
+    {
+      "name": "relatives.human_vs_yeast.wall_s",
+      "base": 32.66,
+      "head": 32.72,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "relatives_wrong_species_b_paired": {
-      "name": "relatives_wrong_species_b_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v015",
-        "v014"
-      ],
-      "host_cpu_count": 60,
-      "v015": {
-        "human_vs_yeast": {
-          "raw_psm": 2674,
-          "disjoint_psm": 133,
-          "raw_pep": 238,
-          "disjoint_pep": 27,
-          "raw_pg": 134,
-          "rel_exchanged": 0.061453,
-          "rel_expected": 78.6,
-          "wall_s": 33.0,
-          "vmhwm_mb": 2296.29
-        },
-        "human_vs_pombe": {
-          "raw_psm": 3229,
-          "disjoint_psm": 133,
-          "raw_pep": 307,
-          "disjoint_pep": 23,
-          "raw_pg": 142,
-          "rel_exchanged": 0.038275,
-          "rel_expected": 66.1,
-          "wall_s": 31.99,
-          "vmhwm_mb": 2552.4
-        },
-        "ttof_vs_yeast": {
-          "raw_psm": 474,
-          "disjoint_psm": 158,
-          "raw_pep": 192,
-          "disjoint_pep": 65,
-          "raw_pg": 86,
-          "rel_exchanged": 0.0,
-          "rel_expected": 0.0,
-          "wall_s": 28.71,
-          "vmhwm_mb": 2552.4
-        }
-      },
-      "v014": {
-        "human_vs_yeast": {
-          "raw_psm": 2702,
-          "disjoint_psm": 403,
-          "raw_pep": 209,
-          "disjoint_pep": 39,
-          "raw_pg": 121,
-          "rel_exchanged": 0.0,
-          "rel_expected": 0.0,
-          "wall_s": 24.72,
-          "vmhwm_mb": 2320.79
-        },
-        "human_vs_pombe": {
-          "raw_psm": 3071,
-          "disjoint_psm": 373,
-          "raw_pep": 290,
-          "disjoint_pep": 58,
-          "raw_pg": 152,
-          "rel_exchanged": 0.0,
-          "rel_expected": 0.0,
-          "wall_s": 23.75,
-          "vmhwm_mb": 2556.33
-        },
-        "ttof_vs_yeast": {
-          "raw_psm": 432,
-          "disjoint_psm": 153,
-          "raw_pep": 152,
-          "disjoint_pep": 48,
-          "raw_pg": 73,
-          "rel_exchanged": 0.0,
-          "rel_expected": 0.0,
-          "wall_s": 16.42,
-          "vmhwm_mb": 2556.33
-        }
-      }
+    {
+      "name": "relatives.human_vs_yeast.vmhwm_mb",
+      "base": 2302.5,
+      "head": 2236.32,
+      "higher_is_better": false,
+      "spread": 0.0
     },
-    "swath_and_yeast_5seed_paired": {
-      "name": "swath_and_yeast_5seed_paired",
-      "src_sha256_v014": "f3f16afe194a0c491633ccf511804bfe438c9517e6c9c3729f94c2cd0b373e37",
-      "src_sha256_v015": "5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f",
-      "compile_flags": [
-        "-std=c++20",
-        "-O3",
-        "-ffp-contract=off",
-        "-fvisibility=hidden",
-        "-fopenmp",
-        "-shared",
-        "-fPIC",
-        "-lz"
-      ],
-      "staged_local_nvme": true,
-      "run_order": [
-        "v015",
-        "v014"
-      ],
-      "host_cpu_count": 60,
-      "v015": {
-        "swath_5seed": {
-          "mean_p1_T": 21932.2,
-          "sd_p1_T": 131.19,
-          "runs_p1_T": [
-            21799,
-            21977,
-            21915,
-            21838,
-            22132
-          ],
-          "flip_prec_pct": 19.536,
-          "flip_pg_pct": 15.152
-        },
-        "yeast_5seed": {
-          "mean_psm": 12887.0,
-          "sd_psm": 40.63,
-          "runs_psm": [
-            12858,
-            12888,
-            12955,
-            12880,
-            12854
-          ],
-          "flip_psm_pct": 15.265,
-          "flip_pg_pct": 10.073
-        }
-      },
-      "v014": {
-        "swath_5seed": {
-          "mean_p1_T": 22065.6,
-          "sd_p1_T": 201.65,
-          "runs_p1_T": [
-            22159,
-            22125,
-            21831,
-            21892,
-            22321
-          ],
-          "flip_prec_pct": 20.603,
-          "flip_pg_pct": 16.045
-        },
-        "yeast_5seed": {
-          "mean_psm": 12650.0,
-          "sd_psm": 58.33,
-          "runs_psm": [
-            12602,
-            12660,
-            12744,
-            12642,
-            12602
-          ],
-          "flip_psm_pct": 14.656,
-          "flip_pg_pct": 10.27
-        }
-      }
+    {
+      "name": "relatives.human_vs_pombe.disjoint_psm",
+      "base": 133.0,
+      "head": 130.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "relatives.human_vs_pombe.disjoint_pep",
+      "base": 23.0,
+      "head": 18.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "relatives.human_vs_pombe.raw_psm",
+      "base": 3229.0,
+      "head": 3170.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "relatives.human_vs_pombe.raw_pg",
+      "base": 142.0,
+      "head": 142.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "relatives.human_vs_pombe.wall_s",
+      "base": 32.43,
+      "head": 31.33,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "relatives.human_vs_pombe.vmhwm_mb",
+      "base": 2568.1,
+      "head": 2563.63,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "relatives.ttof_vs_yeast.disjoint_psm",
+      "base": 158.0,
+      "head": 103.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "relatives.ttof_vs_yeast.disjoint_pep",
+      "base": 65.0,
+      "head": 40.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "relatives.ttof_vs_yeast.raw_psm",
+      "base": 474.0,
+      "head": 400.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "relatives.ttof_vs_yeast.raw_pg",
+      "base": 86.0,
+      "head": 89.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "relatives.ttof_vs_yeast.wall_s",
+      "base": 28.7,
+      "head": 28.04,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "relatives.ttof_vs_yeast.vmhwm_mb",
+      "base": 2568.1,
+      "head": 2563.63,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.yeast_2fmol.psm_T",
+      "base": 12866.0,
+      "head": 12555.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Yeast 2 fmol (plain FASTA)",
+      "readme_col": "1% PSMs (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.yeast_2fmol.pf_T",
+      "base": 8889.0,
+      "head": 8617.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.yeast_2fmol.pg_T",
+      "base": 1843.0,
+      "head": 1842.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Yeast 2 fmol (plain FASTA)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.yeast_2fmol.psm_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.yeast_2fmol.pf_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.yeast_2fmol.pg_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.yeast_2fmol.wall_s",
+      "base": 9.16,
+      "head": 9.06,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Yeast 2 fmol (plain FASTA)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.yeast_2fmol.vmhwm_mb",
+      "base": 900.57,
+      "head": 888.41,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.yeast_2fmol.rel_exchanged",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.yeast_50fmol.psm_T",
+      "base": 7059.0,
+      "head": 6888.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Yeast 50 fmol (plain FASTA)",
+      "readme_col": "1% PSMs (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.yeast_50fmol.pf_T",
+      "base": 4953.0,
+      "head": 4824.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.yeast_50fmol.pg_T",
+      "base": 1058.0,
+      "head": 1064.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Yeast 50 fmol (plain FASTA)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.yeast_50fmol.psm_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.yeast_50fmol.pf_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.yeast_50fmol.pg_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.yeast_50fmol.wall_s",
+      "base": 9.1,
+      "head": 9.14,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Yeast 50 fmol (plain FASTA)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.yeast_50fmol.vmhwm_mb",
+      "base": 1183.09,
+      "head": 1174.34,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.yeast_50fmol.rel_exchanged",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.orb_ecoli01.psm_T",
+      "base": 46631.0,
+      "head": 46227.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Orbitrap E. coli 01",
+      "readme_col": "1% PSMs (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.orb_ecoli01.pf_T",
+      "base": 11106.0,
+      "head": 10972.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.orb_ecoli01.pg_T",
+      "base": 1460.0,
+      "head": 1458.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Orbitrap E. coli 01",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.orb_ecoli01.psm_eFDP",
+      "base": 0.4066,
+      "head": 0.3843,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Orbitrap E. coli 01",
+      "readme_col": "PSM eFDP (%)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.orb_ecoli01.pf_eFDP",
+      "base": 0.8071,
+      "head": 0.6541,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.orb_ecoli01.pg_eFDP",
+      "base": 4.0268,
+      "head": 4.2953,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.orb_ecoli01.wall_s",
+      "base": 26.58,
+      "head": 25.25,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Orbitrap E. coli 01",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.orb_ecoli01.vmhwm_mb",
+      "base": 2053.54,
+      "head": 2046.04,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.orb_ecoli01.rel_exchanged",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.orb_human01.psm_T",
+      "base": 173094.0,
+      "head": 170247.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Orbitrap Human 01",
+      "readme_col": "1% PSMs (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.orb_human01.pf_T",
+      "base": 49946.0,
+      "head": 49403.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.orb_human01.pg_T",
+      "base": 5127.0,
+      "head": 5116.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Orbitrap Human 01",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.orb_human01.psm_eFDP",
+      "base": 0.2677,
+      "head": 0.1374,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Orbitrap Human 01",
+      "readme_col": "PSM eFDP (%)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.orb_human01.pf_eFDP",
+      "base": 0.2839,
+      "head": 0.2063,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.orb_human01.pg_eFDP",
+      "base": 1.6251,
+      "head": 1.2818,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.orb_human01.wall_s",
+      "base": 88.04,
+      "head": 83.11,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Orbitrap Human 01",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.orb_human01.vmhwm_mb",
+      "base": 3913.53,
+      "head": 3905.65,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.orb_human01.rel_exchanged",
+      "base": 0.0,
+      "head": 0.004136,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.orb_hye_b02.psm_T",
+      "base": 170070.0,
+      "head": 169419.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Orbitrap HYE B02",
+      "readme_col": "1% PSMs (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.orb_hye_b02.pf_T",
+      "base": 57651.0,
+      "head": 57177.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.orb_hye_b02.pg_T",
+      "base": 7071.0,
+      "head": 7054.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Orbitrap HYE B02",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.orb_hye_b02.psm_eFDP",
+      "base": 0.2326,
+      "head": 0.1875,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Orbitrap HYE B02",
+      "readme_col": "PSM eFDP (%)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.orb_hye_b02.pf_eFDP",
+      "base": 0.2737,
+      "head": 0.2062,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.orb_hye_b02.pg_eFDP",
+      "base": 1.097,
+      "head": 1.0155,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.orb_hye_b02.wall_s",
+      "base": 99.85,
+      "head": 89.41,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Orbitrap HYE B02",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.orb_hye_b02.vmhwm_mb",
+      "base": 4029.72,
+      "head": 3998.62,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.orb_hye_b02.rel_exchanged",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_guot002.psm_T",
+      "base": 38485.0,
+      "head": 37585.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "TripleTOF GuoT 002",
+      "readme_col": "1% PSMs (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.ttof_guot002.pf_T",
+      "base": 24788.0,
+      "head": 24175.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_guot002.pg_T",
+      "base": 3161.0,
+      "head": 3113.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "TripleTOF GuoT 002",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.ttof_guot002.psm_eFDP",
+      "base": 0.477,
+      "head": 0.3294,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "TripleTOF GuoT 002",
+      "readme_col": "PSM eFDP (%)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.ttof_guot002.pf_eFDP",
+      "base": 0.507,
+      "head": 0.3551,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_guot002.pg_eFDP",
+      "base": 1.6939,
+      "head": 1.7829,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_guot002.wall_s",
+      "base": 69.16,
+      "head": 63.8,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "TripleTOF GuoT 002",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.ttof_guot002.vmhwm_mb",
+      "base": 4029.72,
+      "head": 3998.62,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_guot002.rel_exchanged",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_guot026.psm_T",
+      "base": 13580.0,
+      "head": 13180.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "TripleTOF GuoT 026",
+      "readme_col": "1% PSMs (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.ttof_guot026.pf_T",
+      "base": 8160.0,
+      "head": 7822.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_guot026.pg_T",
+      "base": 3681.0,
+      "head": 3697.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "TripleTOF GuoT 026",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.ttof_guot026.psm_eFDP",
+      "base": 1.0694,
+      "head": 0.9214,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "TripleTOF GuoT 026",
+      "readme_col": "PSM eFDP (%)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.ttof_guot026.pf_eFDP",
+      "base": 0.7569,
+      "head": 0.6372,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_guot026.pg_eFDP",
+      "base": 1.2419,
+      "head": 1.6631,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_guot026.wall_s",
+      "base": 46.61,
+      "head": 42.95,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "TripleTOF GuoT 026",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.ttof_guot026.vmhwm_mb",
+      "base": 4029.72,
+      "head": 3998.62,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_guot026.rel_exchanged",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_petrik005.psm_T",
+      "base": 17385.0,
+      "head": 17053.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "TripleTOF Petrik 005",
+      "readme_col": "1% PSMs (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.ttof_petrik005.pf_T",
+      "base": 7136.0,
+      "head": 6985.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_petrik005.pg_T",
+      "base": 3540.0,
+      "head": 3539.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "TripleTOF Petrik 005",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.ttof_petrik005.psm_eFDP",
+      "base": 0.9389,
+      "head": 0.7827,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "TripleTOF Petrik 005",
+      "readme_col": "PSM eFDP (%)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.ttof_petrik005.pf_eFDP",
+      "base": 0.6982,
+      "head": 0.6564,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_petrik005.pg_eFDP",
+      "base": 1.7917,
+      "head": 1.4586,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_petrik005.wall_s",
+      "base": 69.49,
+      "head": 64.87,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "TripleTOF Petrik 005",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.ttof_petrik005.vmhwm_mb",
+      "base": 4029.72,
+      "head": 3998.62,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_petrik005.rel_exchanged",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.hela_2h_dda.psm_T",
+      "base": 66546.0,
+      "head": 65783.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "HeLa 2h (DDA)",
+      "readme_col": "1% PSMs (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.hela_2h_dda.pf_T",
+      "base": 37582.0,
+      "head": 37005.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.hela_2h_dda.pg_T",
+      "base": 4760.0,
+      "head": 4738.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "HeLa 2h (DDA)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.hela_2h_dda.psm_eFDP",
+      "base": 0.345,
+      "head": 0.2702,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "HeLa 2h (DDA)",
+      "readme_col": "PSM eFDP (%)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.hela_2h_dda.pf_eFDP",
+      "base": 0.4301,
+      "head": 0.3238,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.hela_2h_dda.pg_eFDP",
+      "base": 2.0378,
+      "head": 2.0059,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.hela_2h_dda.wall_s",
+      "base": 61.31,
+      "head": 57.48,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "HeLa 2h (DDA)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.hela_2h_dda.vmhwm_mb",
+      "base": 3451.24,
+      "head": 3426.77,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.hela_2h_dda.rel_exchanged",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.hela_4h_dda.psm_T",
+      "base": 87764.0,
+      "head": 85991.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "HeLa 4h (DDA)",
+      "readme_col": "1% PSMs (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.hela_4h_dda.pf_T",
+      "base": 49696.0,
+      "head": 48803.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.hela_4h_dda.pg_T",
+      "base": 5077.0,
+      "head": 5092.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "HeLa 4h (DDA)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.hela_4h_dda.psm_eFDP",
+      "base": 0.2367,
+      "head": 0.1929,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "HeLa 4h (DDA)",
+      "readme_col": "PSM eFDP (%)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.hela_4h_dda.pf_eFDP",
+      "base": 0.2653,
+      "head": 0.2251,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.hela_4h_dda.pg_eFDP",
+      "base": 1.7184,
+      "head": 1.752,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.hela_4h_dda.wall_s",
+      "base": 72.24,
+      "head": 70.04,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "HeLa 4h (DDA)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.hela_4h_dda.vmhwm_mb",
+      "base": 4873.06,
+      "head": 4848.51,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.hela_4h_dda.rel_exchanged",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_plasma008.psm_T",
+      "base": 16183.0,
+      "head": 15977.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "TripleTOF Plasma 008 (DDA)",
+      "readme_col": "1% PSMs (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.ttof_plasma008.pf_T",
+      "base": 4606.0,
+      "head": 4513.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_plasma008.pg_T",
+      "base": 310.0,
+      "head": 308.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "TripleTOF Plasma 008 (DDA)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.ttof_plasma008.psm_eFDP",
+      "base": 0.2469,
+      "head": 0.275,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "TripleTOF Plasma 008 (DDA)",
+      "readme_col": "PSM eFDP (%)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.ttof_plasma008.pf_eFDP",
+      "base": 0.3035,
+      "head": 0.1329,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_plasma008.pg_eFDP",
+      "base": 1.2821,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_plasma008.wall_s",
+      "base": 54.92,
+      "head": 49.59,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "TripleTOF Plasma 008 (DDA)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda.ttof_plasma008.vmhwm_mb",
+      "base": 4873.06,
+      "head": 4848.51,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda.ttof_plasma008.rel_exchanged",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.low_input_tims1.p1_T",
+      "base": 7950.0,
+      "head": 8151.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Low-input timsTOF (single-run)",
+      "readme_col": "1% Precursors (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.low_input_tims1.pg_T",
+      "base": 1665.0,
+      "head": 1795.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Low-input timsTOF (single-run)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.low_input_tims1.p1_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.low_input_tims1.pg_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.low_input_tims1.wall_s",
+      "base": 1478.24,
+      "head": 1783.33,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Low-input timsTOF (single-run)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.low_input_tims1.vmhwm_mb",
+      "base": 31754.88,
+      "head": 32157.46,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Low-input timsTOF (single-run)",
+      "readme_col": "Peak RSS (MiB)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.low_input_tims2.p1_T",
+      "base": 10784.0,
+      "head": 11079.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Low-input timsTOF (2-run free)",
+      "readme_col": "1% Precursors (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.low_input_tims2.pg_T",
+      "base": 2087.0,
+      "head": 2215.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Low-input timsTOF (2-run free)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.low_input_tims2.p1_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.low_input_tims2.pg_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.low_input_tims2.wall_s",
+      "base": 3418.19,
+      "head": 4045.96,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Low-input timsTOF (2-run free)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.low_input_tims2.vmhwm_mb",
+      "base": 35975.89,
+      "head": 36279.92,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Low-input timsTOF (2-run free)",
+      "readme_col": "Peak RSS (MiB)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.low_input_tims2.p1_global",
+      "base": 10116.0,
+      "head": 10448.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.low_input_tims2.p1_complete",
+      "base": 6901.0,
+      "head": 7227.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.low_input_tims2.mean_jaccard",
+      "base": 0.6822,
+      "head": 0.6917,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.pb_plasma1.p1_T",
+      "base": 5716.0,
+      "head": 5638.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Plasma, timsTOF (library-free)",
+      "readme_col": "1% Precursors (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_plasma1.pg_T",
+      "base": 375.0,
+      "head": 386.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Plasma, timsTOF (library-free)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_plasma1.p1_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.pb_plasma1.pg_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.pb_plasma1.wall_s",
+      "base": 512.26,
+      "head": 600.3,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Plasma, timsTOF (library-free)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_plasma1.vmhwm_mb",
+      "base": 11399.8,
+      "head": 12575.79,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Plasma, timsTOF (library-free)",
+      "readme_col": "Peak RSS (MiB)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_single1.p1_T",
+      "base": 38912.0,
+      "head": 39005.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Single-cell Orbitrap (library-free)",
+      "readme_col": "1% Precursors (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_single1.pg_T",
+      "base": 7720.0,
+      "head": 7779.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Single-cell Orbitrap (library-free)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_single1.p1_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.pb_single1.pg_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.pb_single1.wall_s",
+      "base": 280.18,
+      "head": 332.65,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Single-cell Orbitrap (library-free)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_single1.vmhwm_mb",
+      "base": 6575.83,
+      "head": 6210.65,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Single-cell Orbitrap (library-free)",
+      "readme_col": "Peak RSS (MiB)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_astral1.p1_T",
+      "base": 114548.0,
+      "head": 115730.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Astral 1-run (library-free)",
+      "readme_col": "1% Precursors (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_astral1.pg_T",
+      "base": 10638.0,
+      "head": 10661.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Astral 1-run (library-free)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_astral1.p1_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.pb_astral1.pg_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.pb_astral1.wall_s",
+      "base": 420.28,
+      "head": 528.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Astral 1-run (library-free)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_astral1.vmhwm_mb",
+      "base": 16116.56,
+      "head": 16262.85,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Astral 1-run (library-free)",
+      "readme_col": "Peak RSS (MiB)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_aif1.p1_T",
+      "base": 89534.0,
+      "head": 90321.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "AIF 1-run (library-free)",
+      "readme_col": "1% Precursors (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_aif1.pg_T",
+      "base": 8701.0,
+      "head": 8736.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "AIF 1-run (library-free)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_aif1.p1_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.pb_aif1.pg_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.pb_aif1.wall_s",
+      "base": 372.57,
+      "head": 474.51,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "AIF 1-run (library-free)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_aif1.vmhwm_mb",
+      "base": 16116.56,
+      "head": 16262.85,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "AIF 1-run (library-free)",
+      "readme_col": "Peak RSS (MiB)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_zeno1.p1_T",
+      "base": 80718.0,
+      "head": 82792.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "HYE, ZenoTOF (library-free)",
+      "readme_col": "1% Precursors (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_zeno1.pg_T",
+      "base": 8248.0,
+      "head": 8398.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "HYE, ZenoTOF (library-free)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_zeno1.p1_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.pb_zeno1.pg_eFDP",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.pb_zeno1.wall_s",
+      "base": 539.5,
+      "head": 678.46,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "HYE, ZenoTOF (library-free)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.pb_zeno1.vmhwm_mb",
+      "base": 12485.02,
+      "head": 13046.43,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "HYE, ZenoTOF (library-free)",
+      "readme_col": "Peak RSS (MiB)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.hela_own.p1_T",
+      "base": 102838.0,
+      "head": 102996.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "HeLa Orbitrap (library-free)",
+      "readme_col": "1% Precursors (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.hela_own.pg_T",
+      "base": 6571.0,
+      "head": 6567.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "HeLa Orbitrap (library-free)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.hela_own.p1_eFDP",
+      "base": 0.0214,
+      "head": 0.0311,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.hela_own.pg_eFDP",
+      "base": 1.7798,
+      "head": 2.0199,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.hela_own.wall_s",
+      "base": 634.48,
+      "head": 837.31,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "HeLa Orbitrap (library-free)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.hela_own.vmhwm_mb",
+      "base": 13976.75,
+      "head": 12970.2,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "HeLa Orbitrap (library-free)",
+      "readme_col": "Peak RSS (MiB)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.mouse_own.p1_T",
+      "base": 110523.0,
+      "head": 111779.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Mouse Orbitrap (library-free)",
+      "readme_col": "1% Precursors (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.mouse_own.pg_T",
+      "base": 7015.0,
+      "head": 7066.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Mouse Orbitrap (library-free)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.mouse_own.p1_eFDP",
+      "base": 0.0199,
+      "head": 0.0233,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.mouse_own.pg_eFDP",
+      "base": 1.1339,
+      "head": 1.489,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.mouse_own.wall_s",
+      "base": 708.5,
+      "head": 967.61,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Mouse Orbitrap (library-free)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.mouse_own.vmhwm_mb",
+      "base": 11271.44,
+      "head": 11618.27,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Mouse Orbitrap (library-free)",
+      "readme_col": "Peak RSS (MiB)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.swath_own.p1_T",
+      "base": 27138.0,
+      "head": 27522.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Kidney, SWATH (library-free)",
+      "readme_col": "1% Precursors (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.swath_own.pg_T",
+      "base": 2601.0,
+      "head": 2649.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Kidney, SWATH (library-free)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.swath_own.p1_eFDP",
+      "base": 0.0221,
+      "head": 0.0073,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.swath_own.pg_eFDP",
+      "base": 0.766,
+      "head": 0.7522,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.swath_own.wall_s",
+      "base": 1098.85,
+      "head": 1301.25,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Kidney, SWATH (library-free)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.swath_own.vmhwm_mb",
+      "base": 10328.09,
+      "head": 13431.32,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Kidney, SWATH (library-free)",
+      "readme_col": "Peak RSS (MiB)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.ecoli_own.p1_T",
+      "base": 13103.0,
+      "head": 13176.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "E. coli Orbitrap (library-free)",
+      "readme_col": "1% Precursors (0.15.0 -> 0.16.0)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.ecoli_own.pg_T",
+      "base": 1561.0,
+      "head": 1566.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "E. coli Orbitrap (library-free)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.ecoli_own.p1_eFDP",
+      "base": 0.4265,
+      "head": 0.4241,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.ecoli_own.pg_eFDP",
+      "base": 3.5242,
+      "head": 4.3723,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.ecoli_own.wall_s",
+      "base": 98.81,
+      "head": 129.68,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "E. coli Orbitrap (library-free)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.ecoli_own.vmhwm_mb",
+      "base": 10328.09,
+      "head": 13431.32,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "E. coli Orbitrap (library-free)",
+      "readme_col": "Peak RSS (MiB)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.aif_6run.p1_T",
+      "base": 111147.0,
+      "head": 112372.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.aif_6run.p1_global",
+      "base": 98256.0,
+      "head": 99325.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.aif_6run.p1_complete",
+      "base": 74773.0,
+      "head": 75097.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "AIF 6-run (library-free DIA)",
+      "readme_col": "Complete Precursors",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.aif_6run.pg_T",
+      "base": 9492.0,
+      "head": 9657.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "AIF 6-run (library-free DIA)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.aif_6run.mean_jaccard",
+      "base": 0.8783,
+      "head": 0.8754,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.aif_6run.human_bias",
+      "base": 0.0635,
+      "head": 0.0017,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "AIF 6-run (library-free DIA)",
+      "readme_col": "Human Ratio Bias",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.aif_6run.human_iqr",
+      "base": 0.1191,
+      "head": 0.1199,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.aif_6run.yeast_bias",
+      "base": 0.0029,
+      "head": 0.064,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.aif_6run.yeast_iqr",
+      "base": 0.1974,
+      "head": 0.2002,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.aif_6run.ecoli_bias",
+      "base": 0.1304,
+      "head": 0.182,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.aif_6run.ecoli_iqr",
+      "base": 0.5571,
+      "head": 0.5741,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.aif_6run.wall_s",
+      "base": 2053.8,
+      "head": 2144.5,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "AIF 6-run (library-free DIA)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.aif_6run.vmhwm_mb",
+      "base": 12668.6,
+      "head": 12912.94,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.astral_6run.p1_T",
+      "base": 144968.0,
+      "head": 146910.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.astral_6run.p1_global",
+      "base": 135211.0,
+      "head": 137147.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.astral_6run.p1_complete",
+      "base": 104874.0,
+      "head": 105885.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Astral 6-run (library-free DIA)",
+      "readme_col": "Complete Precursors",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.astral_6run.pg_T",
+      "base": 11893.0,
+      "head": 11870.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Astral 6-run (library-free DIA)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.astral_6run.mean_jaccard",
+      "base": 0.8981,
+      "head": 0.8968,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.astral_6run.human_bias",
+      "base": 0.0469,
+      "head": 0.0018,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Astral 6-run (library-free DIA)",
+      "readme_col": "Human Ratio Bias",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.astral_6run.human_iqr",
+      "base": 0.1356,
+      "head": 0.1353,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.astral_6run.yeast_bias",
+      "base": 0.2232,
+      "head": 0.1819,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.astral_6run.yeast_iqr",
+      "base": 0.2978,
+      "head": 0.3127,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.astral_6run.ecoli_bias",
+      "base": 0.4088,
+      "head": 0.509,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.astral_6run.ecoli_iqr",
+      "base": 0.6701,
+      "head": 0.6701,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_own.astral_6run.wall_s",
+      "base": 2464.34,
+      "head": 2657.44,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Astral 6-run (library-free DIA)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_own.astral_6run.vmhwm_mb",
+      "base": 18950.98,
+      "head": 19013.73,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.hela_lib.p1_T",
+      "base": 74306.0,
+      "head": 74306.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.hela_lib.pg_T",
+      "base": 6614.0,
+      "head": 6607.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.hela_lib.p1_eFDP",
+      "base": 0.1882,
+      "head": 0.1882,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.hela_lib.p5_eFDP",
+      "base": 0.4172,
+      "head": 0.4172,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.hela_lib.pg_eFDP",
+      "base": 2.3607,
+      "head": 2.6288,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.hela_lib.wall_s",
+      "base": 164.29,
+      "head": 164.43,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.hela_lib.vmhwm_mb",
+      "base": 8256.41,
+      "head": 8383.51,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.mouse_lib.p1_T",
+      "base": 78914.0,
+      "head": 78914.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.mouse_lib.pg_T",
+      "base": 7084.0,
+      "head": 7105.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.mouse_lib.p1_eFDP",
+      "base": 0.1545,
+      "head": 0.1545,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.mouse_lib.p5_eFDP",
+      "base": 0.4308,
+      "head": 0.4308,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.mouse_lib.pg_eFDP",
+      "base": 1.9569,
+      "head": 2.4468,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.mouse_lib.wall_s",
+      "base": 169.74,
+      "head": 170.79,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.mouse_lib.vmhwm_mb",
+      "base": 8256.41,
+      "head": 8383.51,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.swath_lib.p1_T",
+      "base": 21970.0,
+      "head": 21970.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.swath_lib.pg_T",
+      "base": 2618.0,
+      "head": 2621.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.swath_lib.p1_eFDP",
+      "base": 0.191,
+      "head": 0.191,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.swath_lib.p5_eFDP",
+      "base": 1.7741,
+      "head": 1.7741,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.swath_lib.pg_eFDP",
+      "base": 1.0638,
+      "head": 1.2135,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.swath_lib.wall_s",
+      "base": 228.69,
+      "head": 232.17,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.swath_lib.vmhwm_mb",
+      "base": 5873.53,
+      "head": 5881.04,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.ecoli_lib.p1_T",
+      "base": 11079.0,
+      "head": 11079.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.ecoli_lib.pg_T",
+      "base": 1562.0,
+      "head": 1572.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.ecoli_lib.p1_eFDP",
+      "base": 0.4614,
+      "head": 0.4614,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.ecoli_lib.p5_eFDP",
+      "base": 0.7868,
+      "head": 0.7868,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.ecoli_lib.pg_eFDP",
+      "base": 4.2607,
+      "head": 4.1121,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.ecoli_lib.wall_s",
+      "base": 33.16,
+      "head": 32.87,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.ecoli_lib.vmhwm_mb",
+      "base": 8256.41,
+      "head": 8383.51,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.exploris4.p1_T",
+      "base": 65392.0,
+      "head": 65392.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.exploris4.p1_global",
+      "base": 61123.0,
+      "head": 61133.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.exploris4.p1_complete",
+      "base": 49813.0,
+      "head": 49858.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Exploris 4-run (library DIA)",
+      "readme_col": "Complete Precursors",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_lib.exploris4.pg_T",
+      "base": 8049.0,
+      "head": 8103.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Exploris 4-run (library DIA)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_lib.exploris4.p1_eFDP",
+      "base": 0.2535,
+      "head": 0.2535,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.exploris4.pf_eFDP",
+      "base": 0.2958,
+      "head": 0.2958,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.exploris4.pg_eFDP",
+      "base": 1.6755,
+      "head": 1.713,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.exploris4.mean_jaccard",
+      "base": 0.8879,
+      "head": 0.8882,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.exploris4.quant_human_bias",
+      "base": 0.0134,
+      "head": 0.0183,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Exploris 4-run (library DIA)",
+      "readme_col": "Human Ratio Bias",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_lib.exploris4.quant_human_iqr",
+      "base": 0.1971,
+      "head": 0.1976,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.exploris4.quant_yeast_bias",
+      "base": 0.2678,
+      "head": 0.2585,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.exploris4.quant_yeast_iqr",
+      "base": 0.9331,
+      "head": 0.9743,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.exploris4.quant_ecoli_bias",
+      "base": 0.4853,
+      "head": 0.4818,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.exploris4.quant_ecoli_iqr",
+      "base": 1.2973,
+      "head": 1.3093,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.exploris4.wall_s",
+      "base": 565.52,
+      "head": 570.21,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Exploris 4-run (library DIA)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dia_lib.exploris4.vmhwm_mb",
+      "base": 6007.93,
+      "head": 6022.46,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.tims_pasef.p1_T",
+      "base": 73455.0,
+      "head": 73185.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.tims_pasef.p1_global",
+      "base": 65129.0,
+      "head": 65154.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.tims_pasef.p1_complete",
+      "base": 59676.0,
+      "head": 59725.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.tims_pasef.pg_T",
+      "base": 7080.0,
+      "head": 6961.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.tims_pasef.mean_jaccard",
+      "base": 0.9545,
+      "head": 0.9548,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.tims_pasef.wall_s",
+      "base": 548.69,
+      "head": 563.24,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dia_lib.tims_pasef.vmhwm_mb",
+      "base": 14355.59,
+      "head": 13916.8,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.qe_6run.prec_total",
+      "base": 109852.0,
+      "head": 108559.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.qe_6run.prec_complete",
+      "base": 56350.0,
+      "head": 56290.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "QE 6-run (DDA)",
+      "readme_col": "Complete Precursors",
+      "readme_index": 1
+    },
+    {
+      "name": "dda_multi.qe_6run.prec_ms2_complete",
+      "base": 40925.0,
+      "head": 40797.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.qe_6run.pg_T",
+      "base": 8876.0,
+      "head": 8864.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "QE 6-run (DDA)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dda_multi.qe_6run.n_prot_complete",
+      "base": 6230.0,
+      "head": 6216.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.qe_6run.prec_jaccard",
+      "base": 0.7463,
+      "head": 0.7498,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.qe_6run.human_bias",
+      "base": 0.068,
+      "head": 0.0155,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "QE 6-run (DDA)",
+      "readme_col": "Human Ratio Bias",
+      "readme_index": 1
+    },
+    {
+      "name": "dda_multi.qe_6run.human_iqr",
+      "base": 0.167,
+      "head": 0.1636,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.qe_6run.yeast_bias",
+      "base": 0.1739,
+      "head": 0.1146,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.qe_6run.yeast_iqr",
+      "base": 0.379,
+      "head": 0.3731,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.qe_6run.ecoli_bias",
+      "base": 0.4925,
+      "head": 0.5221,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.qe_6run.ecoli_iqr",
+      "base": 1.255,
+      "head": 1.141,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.qe_6run.wall_s",
+      "base": 535.78,
+      "head": 505.27,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "QE 6-run (DDA)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda_multi.qe_6run.vmhwm_mb",
+      "base": 6221.32,
+      "head": 6251.07,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.astral_6run.prec_total",
+      "base": 81749.0,
+      "head": 81434.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.astral_6run.prec_complete",
+      "base": 47086.0,
+      "head": 46689.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Astral 6-run (DDA)",
+      "readme_col": "Complete Precursors",
+      "readme_index": 1
+    },
+    {
+      "name": "dda_multi.astral_6run.prec_ms2_complete",
+      "base": 33552.0,
+      "head": 33567.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.astral_6run.pg_T",
+      "base": 6923.0,
+      "head": 6841.0,
+      "higher_is_better": true,
+      "spread": 0.0,
+      "readme_row": "Astral 6-run (DDA)",
+      "readme_col": "1% Protein Groups",
+      "readme_index": 1
+    },
+    {
+      "name": "dda_multi.astral_6run.n_prot_complete",
+      "base": 4840.0,
+      "head": 4801.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.astral_6run.prec_jaccard",
+      "base": 0.7851,
+      "head": 0.7836,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.astral_6run.human_bias",
+      "base": 0.0383,
+      "head": 0.003,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Astral 6-run (DDA)",
+      "readme_col": "Human Ratio Bias",
+      "readme_index": 1
+    },
+    {
+      "name": "dda_multi.astral_6run.human_iqr",
+      "base": 0.167,
+      "head": 0.1646,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.astral_6run.yeast_bias",
+      "base": 0.0983,
+      "head": 0.0543,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.astral_6run.yeast_iqr",
+      "base": 0.2971,
+      "head": 0.2758,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.astral_6run.ecoli_bias",
+      "base": 0.218,
+      "head": 0.2493,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.astral_6run.ecoli_iqr",
+      "base": 1.0983,
+      "head": 1.0811,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "dda_multi.astral_6run.wall_s",
+      "base": 731.44,
+      "head": 627.8,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "readme_row": "Astral 6-run (DDA)",
+      "readme_col": "Wall Time (s)",
+      "readme_index": 1
+    },
+    {
+      "name": "dda_multi.astral_6run.vmhwm_mb",
+      "base": 8600.28,
+      "head": 8615.81,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "null_mbr.p1_T",
+      "base": 92729.0,
+      "head": 92729.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "null_mbr.pg_T",
+      "base": 9127.0,
+      "head": 9121.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "null_mbr.p1_eFDP",
+      "base": 0.2327,
+      "head": 0.2327,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "null_mbr.pg_eFDP",
+      "base": 2.5314,
+      "head": 2.2762,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "null_mbr.mbr_yeast_pct",
+      "base": 0.7536,
+      "head": 0.9752,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "null_mbr.mbr_ecoli_pct",
+      "base": 0.4689,
+      "head": 0.6952,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "null_mbr.mbr_entrap_pct",
+      "base": 47.3684,
+      "head": 44.186,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "null_mbr.mbr_entrap_hela",
+      "base": 18.0,
+      "head": 19.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "null_mbr.wall_s",
+      "base": 501.31,
+      "head": 506.75,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "null_mbr.vmhwm_mb",
+      "base": 7761.42,
+      "head": 7754.89,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.pool1_hcdot.psm_1pct",
+      "base": 346.0,
+      "head": 354.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.pool1_hcdot.sites_flr1",
+      "base": 213.0,
+      "head": 232.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.pool1_hcdot.sites_flr5",
+      "base": 270.0,
+      "head": 274.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.pool1_hcdot.wall_s",
+      "base": 0.36,
+      "head": 0.39,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.pool1_hcdot.vmhwm_mb",
+      "base": 219.12,
+      "head": 221.62,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.pool2_hcdot.psm_1pct",
+      "base": 433.0,
+      "head": 428.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.pool2_hcdot.sites_flr1",
+      "base": 237.0,
+      "head": 241.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.pool2_hcdot.sites_flr5",
+      "base": 286.0,
+      "head": 289.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.pool2_hcdot.wall_s",
+      "base": 0.41,
+      "head": 0.47,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.pool2_hcdot.vmhwm_mb",
+      "base": 249.88,
+      "head": 251.12,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.pool3_hcdot.psm_1pct",
+      "base": 379.0,
+      "head": 353.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.pool3_hcdot.sites_flr1",
+      "base": 179.0,
+      "head": 183.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.pool3_hcdot.sites_flr5",
+      "base": 222.0,
+      "head": 224.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.pool3_hcdot.wall_s",
+      "base": 0.33,
+      "head": 0.42,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.pool3_hcdot.vmhwm_mb",
+      "base": 254.11,
+      "head": 255.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.unmod_yeast.phospho_sites_1pct",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.unmod_yeast.wall_s",
+      "base": 12.01,
+      "head": 12.75,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.diaphos_mod.p1_T",
+      "base": 4316.0,
+      "head": 4316.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.diaphos_mod.pg_T",
+      "base": 1119.0,
+      "head": 1130.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.diaphos_mod.p1_eFDP",
+      "base": 0.8871,
+      "head": 0.8871,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.diaphos_mod.pf_eFDP",
+      "base": 1.4268,
+      "head": 1.4268,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.diaphos_mod.sites_flr1",
+      "base": 1507.0,
+      "head": 1411.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.diaphos_mod.sites_flr1_eFDP",
+      "base": 1.0161,
+      "head": 0.543,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.diaphos_mod.sites_flr5",
+      "base": 2121.0,
+      "head": 1911.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.diaphos_mod.sites_flr5_eFDP",
+      "base": 3.5977,
+      "head": 2.0007,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.diaphos_mod.wall_s",
+      "base": 29.59,
+      "head": 30.23,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.diaphos_mod.vmhwm_mb",
+      "base": 2238.8,
+      "head": 2284.74,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.diaphos_plain.p1_T",
+      "base": 676.0,
+      "head": 676.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.diaphos_plain.pg_T",
+      "base": 219.0,
+      "head": 220.0,
+      "higher_is_better": true,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.diaphos_plain.p1_eFDP",
+      "base": 0.2954,
+      "head": 0.2954,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.diaphos_plain.wall_s",
+      "base": 132.24,
+      "head": 137.79,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "ptm.diaphos_plain.vmhwm_mb",
+      "base": 7956.76,
+      "head": 7876.45,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "quant_stress.asym_25pct_max_err",
+      "base": 0.07215,
+      "head": 0.0197,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "quant_stress.asym_35pct_max_err",
+      "base": 0.12423,
+      "head": 0.01544,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "quant_stress.asym_45pct_max_err",
+      "base": 0.23514,
+      "head": 0.01491,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "quant_stress.tight_spike_in_30pct_abs_bias",
+      "base": 0.3469,
+      "head": 0.0659,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "quant_stress.frustrated_cycle_max_err",
+      "base": 0.71023,
+      "head": 0.03963,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "quant_stress.n1_contaminant_max_err",
+      "base": 0.37091,
+      "head": 0.01612,
+      "higher_is_better": false,
+      "spread": 0.0
+    },
+    {
+      "name": "null.c1_depth_ramp.psm",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "depth"
+    },
+    {
+      "name": "null.c1_depth_ramp.pg",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "depth"
+    },
+    {
+      "name": "null.c2_dia_lib_shuffle.diff",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "shuffle"
+    },
+    {
+      "name": "null.c2_thread_1t_vs_8t.diff",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "shuffle"
+    },
+    {
+      "name": "null.c3_swath_5seed.sd_p1_T",
+      "base": 131.19,
+      "head": 131.19,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "seed",
+      "seeds": 5
+    },
+    {
+      "name": "null.c3_swath_5seed.flip_prec_pct",
+      "base": 19.536,
+      "head": 19.536,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "seed",
+      "seeds": 5
+    },
+    {
+      "name": "null.c3_swath_5seed.flip_pg_pct",
+      "base": 15.152,
+      "head": 13.676,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "seed",
+      "seeds": 5
+    },
+    {
+      "name": "null.c3_ecoli_5seed.sd_p1_T",
+      "base": 60.64,
+      "head": 60.64,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "seed",
+      "seeds": 5
+    },
+    {
+      "name": "null.c3_ecoli_5seed.flip_prec_pct",
+      "base": 9.7,
+      "head": 9.7,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "seed",
+      "seeds": 5
+    },
+    {
+      "name": "null.c3_ecoli_5seed.flip_pg_pct",
+      "base": 8.333,
+      "head": 7.036,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "seed",
+      "seeds": 5
+    },
+    {
+      "name": "null.c3_yeast_dda_5seed.sd_psm",
+      "base": 32.09,
+      "head": 32.61,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "seed",
+      "seeds": 5
+    },
+    {
+      "name": "null.c3_yeast_dda_5seed.flip_psm_pct",
+      "base": 15.397,
+      "head": 14.762,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "seed",
+      "seeds": 5
+    },
+    {
+      "name": "null.c3_yeast_dda_5seed.flip_pg_pct",
+      "base": 11.436,
+      "head": 11.237,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "seed",
+      "seeds": 5
+    },
+    {
+      "name": "null.c4_dda_ecoli_vs_pyro_p1",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "role_swap"
+    },
+    {
+      "name": "null.c4_dda_ecoli_vs_pyro_pg",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "role_swap"
+    },
+    {
+      "name": "null.c4_dda_yeast_vs_pyro_p1",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "role_swap"
+    },
+    {
+      "name": "null.c4_dda_yeast_vs_pyro_pg",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "role_swap"
+    },
+    {
+      "name": "null.c4_dia_ecoli_vs_pyro_p1",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "role_swap"
+    },
+    {
+      "name": "null.c4_dia_ecoli_vs_pyro_pg",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "role_swap"
+    },
+    {
+      "name": "null.c4_dia_hela_vs_pyro_p1",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "role_swap"
+    },
+    {
+      "name": "null.c4_dia_hela_vs_pyro_pg",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "role_swap"
+    },
+    {
+      "name": "null.c4_astral_shift10_p1",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "role_swap"
+    },
+    {
+      "name": "null.c4_astral_shift10_pg",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "role_swap"
+    },
+    {
+      "name": "null.c4_tims4_wrong_sp_p1",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "role_swap"
+    },
+    {
+      "name": "null.c4_tims4_wrong_sp_pg",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "role_swap"
+    },
+    {
+      "name": "null.c5_noise_250.psm",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "structureless",
+      "n": 250,
+      "size": 250,
+      "sizes": [
+        250,
+        1000,
+        4000
+      ]
+    },
+    {
+      "name": "null.c5_noise_250.pg",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "structureless",
+      "n": 250,
+      "size": 250,
+      "sizes": [
+        250,
+        1000,
+        4000
+      ]
+    },
+    {
+      "name": "null.c5_noise_1000.psm",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "structureless",
+      "n": 1000,
+      "size": 1000,
+      "sizes": [
+        250,
+        1000,
+        4000
+      ]
+    },
+    {
+      "name": "null.c5_noise_1000.pg",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "structureless",
+      "n": 1000,
+      "size": 1000,
+      "sizes": [
+        250,
+        1000,
+        4000
+      ]
+    },
+    {
+      "name": "null.c5_noise_4000.psm",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "structureless",
+      "n": 4000,
+      "size": 4000,
+      "sizes": [
+        250,
+        1000,
+        4000
+      ]
+    },
+    {
+      "name": "null.c5_noise_4000.pg",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "structureless",
+      "n": 4000,
+      "size": 4000,
+      "sizes": [
+        250,
+        1000,
+        4000
+      ]
+    },
+    {
+      "name": "null.c5_lowblank_500.psm",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "structureless",
+      "n": 500,
+      "size": 500,
+      "sizes": [
+        500,
+        1000,
+        2000
+      ]
+    },
+    {
+      "name": "null.c5_lowblank_500.pg",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "structureless",
+      "n": 500,
+      "size": 500,
+      "sizes": [
+        500,
+        1000,
+        2000
+      ]
+    },
+    {
+      "name": "null.c5_lowblank_1000.psm",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "structureless",
+      "n": 1000,
+      "size": 1000,
+      "sizes": [
+        500,
+        1000,
+        2000
+      ]
+    },
+    {
+      "name": "null.c5_lowblank_1000.pg",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "structureless",
+      "n": 1000,
+      "size": 1000,
+      "sizes": [
+        500,
+        1000,
+        2000
+      ]
+    },
+    {
+      "name": "null.c5_lowblank_2000.psm",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "structureless",
+      "n": 2000,
+      "size": 2000,
+      "sizes": [
+        500,
+        1000,
+        2000
+      ]
+    },
+    {
+      "name": "null.c5_lowblank_2000.pg",
+      "base": 0.0,
+      "head": 0.0,
+      "higher_is_better": false,
+      "spread": 0.0,
+      "null_class": "structureless",
+      "n": 2000,
+      "size": 2000,
+      "sizes": [
+        500,
+        1000,
+        2000
+      ]
     }
-  }
+  ]
 }

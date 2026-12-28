@@ -1,6 +1,38 @@
-# CUPELLA 0.15.0 — Constant-Cliff Audit (`C3`)
+# CUPELLA `0.16.0` Constant Audit (`C3`)
 
-CUPELLA exposes zero user-facing tuning knobs, though it is not literally constant-free. Audited on `src_sha256 = 5921466937259d5054f17fdda42e48af27f83f2850960190a522fdfe777b628f` (`HEAD:src = 90d123277b902aeeac39baf86aeefce396949b4d`, 50 files under `src/`).
+- **Version:** `0.16.0`
+- **Frozen `HEAD:src`:** `5b8f749c9f2f1f9fbb17cd93b5ba23988779caf0`
+- **Frozen `src_sha256`:** `7640b37793124a34ce97b4de121dda244a21fc09487f54e9fb730a128ef4dea1`
+- **Source Inventory:** `51` files under `src/` (`19` Python modules, `32` C++20 `_core` headers/sources).
+- **Exact Python AST Uppercase Constant Counts (`19` Python files):**
+  - Simple `ast.Name` assignment targets: **`94` module-level / `118` all-scope**.
+  - Including tuple-unpacked targets (matching `0.15.0` convention): **`112` module-level / `136` all-scope**.
+
+## New & Updated Constants Audited in `0.16.0`
+
+| Constant / Rule | Location | Classification | Empirical `0.5x / 2x` Sensitivity & Justification |
+|---|---|---|---|
+| `kMaxLen = 128`, `kDim = 64`, `kHeads = 4`, `kLayers = 3` | `src/cupella/_core/spec_attn.hpp:40` | `INFRA/ARCH` | Transformer architecture & dynamic heap `Scratch` cap (never truncates peptides `<= 128` aa; `512 KiB` worker stack safe). |
+| `±3.70f` Padé GELU saturation | `src/cupella/_core/spec_attn.hpp:193` | `DERIVED` | Exact minimax rational GELU saturation boundary (`max_abs_err = 1.32e-5`, exact on `±Inf`). |
+| `-87.3f` `fast_exp_neg` underflow guard | `src/cupella/_core/spec_attn.hpp:231` | `DERIVED` | Exact IEEE-754 `float32` `exp(-x)` subnormal boundary (`ln(FLT_MIN)`). |
+| `epochs = 12`, `top_lr = 2e-3`, `wd = 1e-4`, loss weights `0.3 / 0.5 / 0.5` | `src/cupella/_core/spec_attn.hpp:1246` | `INFRA/OPT` | Self-attention training schedule & multi-task fragment-intensity loss; held-out validation gates acceptance (`>= 400` train / `>= 60` val peptides, `alpha_star > 1e-3`, `blend_loss + 2e-4 < ref_loss`). |
+| `kBucketShift = 13` (`1/32 Da` tiles) | `src/cupella/_core/candidate_tiles.hpp:179` | `INFRA/TILE` | Bit-exact fragment m/z indexing bucket width (`memcmp == 0` vs `1/16 Da`, faster DDA lookup). |
+| `k = min(n, max(3, (n // 2) + 1))` | `src/cupella/quant.py:468` | `DERIVED` | Zero-constant Rousseeuw–Leroy shortest-half (exact 50% breakdown point; immune to 30% tight spike-in `0.3469 -> 0.0659` log2 vs `0.15.0` `np.median`; breaks down above 50% shifted features at `~2.4–2.5` log2). |
+| `nu0 = 2.0` (EB dispersion shrinkage) | `src/cupella/quant.py:573` | `PRIOR_STRENGTH` | Frustrated-cycle error: `0.5x (1.0) -> 0.07424`, `1x (2.0) -> 0.03963`, `2x (4.0) -> 0.01522`; eliminates `n=1` outlier explosion (`0.3709 -> 0.0161`). |
+| `n_irls = 12` (Huber IRLS iterations) | `src/cupella/quant.py:583` | `CONVERGENCE_BUDGET` | Frustrated-cycle error: `0.5x (6) -> 0.24161`, `1x (12) -> 0.03963`, `2x (24) -> 0.00803`. |
+| `max(1e-3 * max(1.0, sig_pool), ...)` Huber residual floor | `src/cupella/quant.py:604` | `HARMLESS_FLAT` | Numeric guard preventing division by zero on exact-zero residuals (acts as an absolute `1e-3 log2` floor when pooled spread `< 1`, scaling linearly above `1`). |
+| `q99 >= 4.0`, `fit_b.gain > fit_a.gain + 1e-3` | `src/cupella/_core/target_law.hpp:70` | `DERIVED` | Smooth strictly out-of-fold $C^1$ upper-99%-quantile log-tail compression (`< 1%` outlier breakdown point) and dual-start Fisher-scoring likelihood selector. |
+| `w_p = weight[p] * weight[p]` | `src/cupella/_core/protein_core.hpp:301` | `DERIVED` | Replaces retired `weight >= 0.5` step cliff from `0.15.0` (verified continuous in `tests/test_robustness_and_calibration.py`; lowers 5-seed PG flip rate on 3/3 cohorts). |
+| `fit_weights` `[-12.0, 6.0]` | `src/cupella/ptm.py:209` | `DERIVED` | Strictly positive log-parameter box bounds for ungrouped PTM fragment weights (`w = exp(theta) > 0`). |
+| `sulfate_share` EM seeds (`0.72 * d_med`, `1.5 * s`, `0.2`) | `src/cupella/ptm.py:209` | `HARMLESS_FLAT` | Multi-start 5-component phosphate/sulfate EM starting-center, width, and mixing initialization seeds; multi-start EM converges to the same MLE mode regardless of starting weights (verified shift-invariant across `-10..+10 ppm` MS1 offsets in `tests/test_robustness_and_calibration.py`). |
+| `nu0 = 5.0` EB mobility shrinkage, `nk >= 5` class dispersion | `src/cupella/mobility.py:133` | `PRIOR_STRENGTH` | Replaces retired hard `n < 50` global-MAD cliff from `0.15.0` with continuous empirical-Bayes shrinkage and $C^1$ natural-tangent extrapolation (verified on sparse charge-4 precursors in `tests/test_robustness_and_calibration.py`). |
+| `dn.w = sim` in `[0, 1]` (`RunsPrior`) | `src/cupella/_core/runs_core.hpp:123` | `DERIVED` | Zero-constant continuous donor similarity weight replacing unweighted cohort pooling from `0.15.0` (verified continuous at `r = 0` and immune to 8-vs-2 cohort inversion in `tests/test_robustness_and_calibration.py`). |
+| `_USUAL = 0.01` (`relatives.py`, updated `0.16.0` note) | `src/cupella/relatives.py:30` | `ACTIVE_MODERATE` | Under stratified `0.16.0`, engages lightly on `orb_human01` (`0.0 -> 0.4%` exchanged, `115` fewer entrapment PSMs) while holding wrong-species absent-peptide PSMs `56%–69%` below `0.14.0` across active runs (`51%–67%` across the `0.001..0.1` sensitivity sweep in `0.15.0`). |
+| `_ENOUGH = 50` (tracked open sparse-TMT guard) | `src/cupella/isobaric.py:38` | `OPEN_CLIFF` | Retained from `0.15.0` cumulative ledger (unchanged in `0.16.0`; sparse-TMT data-sufficiency guard). |
+
+---
+
+## Cumulative Prior Audit Ledger (`0.7.0 – 0.15.0`, Preserved Verbatim)
 
 ## 1. Literal Inventory & Canonicalization Summary
 - **Python uppercase named constants:** 136 all-scope uppercase assignment targets (112 module-level uppercase targets, including tuple-unpacked names, across 19 files in `src/cupella/*.py`)

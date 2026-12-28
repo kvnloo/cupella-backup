@@ -1048,44 +1048,94 @@ inline std::tuple<double, double, double> fit_error_core(const double* err_in, s
     if (e.size() < 20) return {0.0, window / 3.0, 1.0};
     std::sort(e.begin(), e.end());
     const size_t n = e.size();
-    const size_t k = std::max<size_t>(5, n / 10);
-    size_t best_j = 0;
-    double best_gap = e[k] - e[0];
-    for (size_t j = 1; j + k < n; ++j) {
-        const double g = e[j + k] - e[j];
-        if (g < best_gap) { best_gap = g; best_j = j; }
+
+    // Quantization floor: a uniform quantization step h has standard deviation h / sqrt(12).
+    double min_pos_diff = std::numeric_limits<double>::infinity();
+    for (size_t i = 1; i < n; ++i) {
+        const double d = e[i] - e[i - 1];
+        if (d > 1e-12 && d < min_pos_diff) min_pos_diff = d;
     }
-    double centre = 0.5 * (e[best_j] + e[best_j + k]);
-    double spread = std::max(best_gap * 4.0, 1e-3 * window);
-    double chance = 0.5;
+    const double quant_floor = std::isfinite(min_pos_diff) ? (min_pos_diff / std::sqrt(12.0)) : 0.0;
+    const double spread_floor = std::max(1e-3 * window, quant_floor);
+
+    auto shortest_interval = [&](size_t k) -> std::pair<double, double> {
+        k = std::min(n - 1, std::max<size_t>(1, k));
+        size_t best_j = 0;
+        double best_gap = e[k] - e[0];
+        for (size_t j = 1; j + k < n; ++j) {
+            const double g = e[j + k] - e[j];
+            if (g < best_gap) { best_gap = g; best_j = j; }
+        }
+        return {0.5 * (e[best_j] + e[best_j + k]), best_gap};
+    };
+
+    const double med = e[n / 2];
+    std::vector<double> devs(n);
+    for (size_t i = 0; i < n; ++i) devs[i] = std::abs(e[i] - med);
+    std::nth_element(devs.begin(), devs.begin() + static_cast<std::ptrdiff_t>(n / 2), devs.end());
+    const double mad_s = std::max(spread_floor, 1.4826 * devs[n / 2]);
+    const auto [c_half, g_half] = shortest_interval(n / 2);
+    const auto [c_qtr, g_qtr] = shortest_interval(std::max<size_t>(5, n / 4));
+    const auto [c_tenth, g_tenth] = shortest_interval(std::max<size_t>(5, n / 10));
+
+    struct Seed { double c, s, ch; };
+    const std::array<Seed, 4> seeds{{
+        {c_half, std::max(spread_floor, g_half / 1.34898), 0.2},
+        {med, mad_s, 0.1},
+        {c_qtr, std::max(spread_floor, g_qtr / 0.637), 0.5},
+        {c_tenth, std::max(spread_floor, g_tenth * 4.0), 0.5},
+    }};
+
     constexpr double kInvSqrt2Pi = 0.39894228040143267794;
     std::vector<double> w(n, 0.0);
-    for (int it = 0; it < 200; ++it) {
+    double best_ll = -std::numeric_limits<double>::infinity();
+    double best_c = med, best_s = mad_s, best_ch = 0.5;
+
+    for (const Seed& sd : seeds) {
+        double centre = sd.c;
+        double spread = std::max(spread_floor, sd.s);
+        double chance = std::clamp(sd.ch, 1e-6, 1.0 - 1e-6);
+        for (int it = 0; it < 200; ++it) {
+            const double inv_s = 1.0 / spread;
+            const double norm_c = (1.0 - chance) * kInvSqrt2Pi * inv_s;
+            const double bg = chance / (2.0 * window);
+            double total = 0.0, we_sum = 0.0;
+            for (size_t i = 0; i < n; ++i) {
+                const double z = (e[i] - centre) * inv_s;
+                const double core = norm_c * std::exp(-0.5 * z * z);
+                const double wi = core / std::max(1e-300, core + bg);
+                w[i] = wi;
+                total += wi;
+                we_sum += wi * e[i];
+            }
+            const double before = spread;
+            total = std::max(1e-300, total);
+            centre = we_sum / total;
+            double var_sum = 0.0;
+            for (size_t i = 0; i < n; ++i) {
+                const double d = e[i] - centre;
+                var_sum += w[i] * d * d;
+            }
+            spread = std::max(std::sqrt(var_sum / total), spread_floor);
+            chance = std::clamp(1.0 - total / static_cast<double>(n), 1e-6, 1.0 - 1e-6);
+            if (std::abs(spread - before) <= 1e-6 * spread) break;
+        }
         const double inv_s = 1.0 / spread;
         const double norm_c = (1.0 - chance) * kInvSqrt2Pi * inv_s;
         const double bg = chance / (2.0 * window);
-        double total = 0.0, we_sum = 0.0;
+        double ll = 0.0;
         for (size_t i = 0; i < n; ++i) {
             const double z = (e[i] - centre) * inv_s;
-            const double core = norm_c * std::exp(-0.5 * z * z);
-            const double wi = core / std::max(1e-300, core + bg);
-            w[i] = wi;
-            total += wi;
-            we_sum += wi * e[i];
+            ll += std::log(std::max(1e-300, norm_c * std::exp(-0.5 * z * z) + bg));
         }
-        const double before = spread;
-        total = std::max(1e-300, total);
-        centre = we_sum / total;
-        double var_sum = 0.0;
-        for (size_t i = 0; i < n; ++i) {
-            const double d = e[i] - centre;
-            var_sum += w[i] * d * d;
+        if (ll > best_ll) {
+            best_ll = ll;
+            best_c = centre;
+            best_s = spread;
+            best_ch = chance;
         }
-        spread = std::max(std::sqrt(var_sum / total), 1e-3 * window);
-        chance = std::clamp(1.0 - total / static_cast<double>(n), 1e-6, 1.0 - 1e-6);
-        if (std::abs(spread - before) <= 1e-6 * spread) break;
     }
-    return {centre, spread, chance};
+    return {best_c, best_s, best_ch};
 }
 
 // Exact O(n) weighted Pool-Adjacent-Violators Algorithm (PAVA) for monotone non-increasing regression.

@@ -185,12 +185,17 @@ def _in_run(w: np.ndarray, sure: np.ndarray, alone: np.ndarray | None = None) ->
 
 def with_relatives(q: np.ndarray, score: np.ndarray, is_target: np.ndarray, relative: np.ndarray) -> np.ndarray:
     """q-values that count the expected relatives among the targets of at least this score besides the chance matches."""
+    q_arr = np.asarray(q, dtype=np.float64)
+    if q_arr.size == 0:
+        return q_arr.copy()
     rel = np.clip(np.nan_to_num(np.asarray(relative, dtype=np.float64), nan=0.0, posinf=1.0, neginf=0.0), 0.0, 1.0)
+    if not np.any(rel > 0.0):
+        return q_arr.copy()
     order = np.lexsort((rel, -score))
     t = is_target[order].astype(np.float64)
-    both = q[order] + np.cumsum(t * rel[order]) / np.maximum(np.cumsum(t), 1.0)
+    both = q_arr[order] + np.cumsum(t * rel[order]) / np.maximum(np.cumsum(t), 1.0)
     last = np.flatnonzero(np.append(np.diff(score[order]) != 0.0, True))        # equal scores share their fate
     least = np.minimum.accumulate(both[last][::-1])[::-1]
-    out = np.empty(q.size)
-    out[order] = np.minimum(1.0, least[np.searchsorted(last, np.arange(q.size))])
-    return out
+    out = np.empty(q_arr.size, dtype=np.float64)
+    out[order] = np.minimum(1.0, least[np.searchsorted(last, np.arange(q_arr.size))])
+    return np.maximum(q_arr, out)

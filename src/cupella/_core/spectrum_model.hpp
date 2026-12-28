@@ -12,6 +12,7 @@
 #include "fragment_peaks.hpp"
 #include "mzml_reader.hpp"
 #include "spec_net.hpp"
+#include "spec_attn.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -285,6 +286,7 @@ struct Model {
     ForestEvaluator forest;
     BoostReport report;
     spec_net::SpecConvModel spec_conv;
+    spec_attn::SpecAttnModel spec_attn;
     double dispersion = 0.0;        // Pearson dispersion of the additive start
     int64_t n_spectra = 0;
     int64_t n_ions = 0;
@@ -609,8 +611,15 @@ inline spec_net::SpecDataset build_spec_dataset(
 }
 
 
+struct PendingAttnFit {
+    spec_net::SpecDataset ds_tr, ds_va;
+    std::vector<double> p_ref_val;
+    bool ready = false;
+};
+
 inline Model fit(const SpectraRun& run, const MatchBatch& b, const std::vector<int32_t>& train, const std::vector<int32_t>& held,
-                 const ResidueMasses& masses, const FragmentTolerance& tol, double lo, double hi, const BoostOptions& opt, int n_threads) {
+                 const ResidueMasses& masses, const FragmentTolerance& tol, double lo, double hi, const BoostOptions& opt, int n_threads, bool use_attention = false,
+                 PendingAttnFit* pending_attn = nullptr) {
     Model m;
     const IonTable t = collect_ions(run, b, train, masses, tol, lo, hi, n_threads), v = collect_ions(run, b, held, masses, tol, lo, hi, n_threads);
     m.n_spectra = t.n_spectra();
@@ -627,14 +636,55 @@ inline Model fit(const SpectraRun& run, const MatchBatch& b, const std::vector<i
     m.dispersion = pearson / static_cast<double>(std::max<int64_t>(1, t.n_ions() - t.n_spectra()));
     const std::vector<float> x = context_matrix(b, t, masses, m.additive, lo, hi, n_threads);
     const std::vector<float> xv = context_matrix(b, v, masses, m.additive, lo, hi, n_threads);
+    const std::vector<double> start_v = additive_scores(v, m.additive, n_threads);
     const HgbModel trees = boost_from(start, x.data(), kContext, WithinSpectrumLoss{&t, 1.0 / std::max(m.dispersion, 1e-3)},
-                                      xv.data(), additive_scores(v, m.additive, n_threads), [&](const std::vector<double>& f) { return deviances(v, f, n_threads); },
+                                      xv.data(), start_v, [&](const std::vector<double>& f) { return deviances(v, f, n_threads); },
                                       opt, n_threads, m.report);
     m.forest.prepare(trees, 0, kContext);
     if (t.n_spectra() >= 200 && v.n_spectra() >= 40) {
-        const spec_net::SpecDataset ds_tr = build_spec_dataset(b, t, masses, m, x.data(), lo, hi, n_threads);
-        const spec_net::SpecDataset ds_va = build_spec_dataset(b, v, masses, m, xv.data(), lo, hi, n_threads);
+        spec_net::SpecDataset ds_tr = build_spec_dataset(b, t, masses, m, x.data(), lo, hi, n_threads);
+        spec_net::SpecDataset ds_va = build_spec_dataset(b, v, masses, m, xv.data(), lo, hi, n_threads);
         m.spec_conv = spec_net::fit_spec_conv(ds_tr, ds_va, n_threads);
+        if (use_attention && ds_tr.pep.size() >= 400 && ds_va.pep.size() >= 60) {
+            std::vector<double> p_ref_val(ds_va.share.size(), 0.0);
+            spec_net::Scratch sc_ref;
+            for (const auto& sp : ds_va.pep) {
+                const int L = static_cast<int>(sp.tok.size());
+                const int64_t a = sp.ion_begin, e = sp.ion_end;
+                if (L < 2 || e <= a) continue;
+                if (m.spec_conv.valid)
+                    m.spec_conv.forward_peptide(sp.tok.data(), L, sp.charge, sp.has_phospho, sp.basic_pref.data(), sc_ref);
+                double top = -std::numeric_limits<double>::infinity();
+                for (int64_t i = a; i < e; ++i) {
+                    double fi = ds_va.base_f[static_cast<size_t>(i)];
+                    if (m.spec_conv.valid) {
+                        const int bi = static_cast<int>(ds_va.bond[static_cast<size_t>(i)]) - 1;
+                        const int sl = static_cast<int>(ds_va.slot[static_cast<size_t>(i)]);
+                        if (bi >= 0 && bi < L - 1 && sl >= 0 && sl < spec_net::kSlots)
+                            fi += static_cast<double>(sc_ref.bond_out[static_cast<size_t>(bi * spec_net::kSlots + sl)]);
+                    }
+                    p_ref_val[static_cast<size_t>(i)] = fi;
+                    top = std::max(top, fi);
+                }
+                double s_exp = 0.0;
+                for (int64_t i = a; i < e; ++i) {
+                    p_ref_val[static_cast<size_t>(i)] = std::exp(p_ref_val[static_cast<size_t>(i)] - top);
+                    s_exp += p_ref_val[static_cast<size_t>(i)];
+                }
+                const double inv = 1.0 / std::max(1e-300, s_exp);
+                for (int64_t i = a; i < e; ++i) p_ref_val[static_cast<size_t>(i)] *= inv;
+            }
+            ds_tr.base_f = start;
+            ds_va.base_f = start_v;
+            if (pending_attn) {
+                pending_attn->ds_tr = std::move(ds_tr);
+                pending_attn->ds_va = std::move(ds_va);
+                pending_attn->p_ref_val = std::move(p_ref_val);
+                pending_attn->ready = true;
+            } else {
+                m.spec_attn = spec_attn::fit_spec_attn(ds_tr, ds_va, p_ref_val, n_threads);
+            }
+        }
     }
     return m;
 }
@@ -649,51 +699,144 @@ inline double spectral_angle(double pp, double yy, double py) noexcept {
 // through its trees in common blocks.
 struct IonBatch {
     static constexpr int64_t kTogether = 64;
-    struct Ions { std::vector<float> x; std::vector<double> f; std::vector<Ion> ion; };
+    struct Ions { std::vector<float> x; std::vector<double> f; std::vector<double> f_add; std::vector<float> prob; std::vector<Ion> ion; };
     struct Range { size_t first = 0; int n = 0; };
     std::vector<Ions> of_model;
     std::array<Range, kTogether> range;         // of peptide first + k, in the arrays of its model
 
-    void predict(const MatchBatch& b, int64_t first, int64_t last, const std::vector<Model>& models, const int32_t* fold, const ResidueMasses& masses, double lo, double hi) {
+    struct CachedPep {
+        std::array<uint8_t, kMaxLength> tok{};
+        std::array<float, kMaxLength + 1> basic{};
+        int length = 0, charge = 0, has_phospho = 0;
+        bool ok = false;
+    };
+    std::array<CachedPep, kTogether> cached_pep_{};
+
+    void predict(const MatchBatch& b, int64_t first, int64_t last, const std::vector<Model>& models, const int32_t* fold, const ResidueMasses& masses, double lo, double hi, bool want_log_f = true) {
         of_model.resize(models.size());
-        for (Ions& e : of_model) { e.x.clear(); e.f.clear(); e.ion.clear(); }
+        bool any_conv = false, any_attn = false;
+        for (const Model& m : models) {
+            if (m.spec_conv.valid) any_conv = true;
+            if (m.spec_attn.valid && m.spec_attn.alpha > 0.0) any_attn = true;
+        }
+        for (Ions& e : of_model) { e.x.clear(); e.f.clear(); e.f_add.clear(); e.prob.clear(); e.ion.clear(); }
         for (int64_t i = first; i < last; ++i) {
+            const size_t slot_k = static_cast<size_t>(i - first);
+            CachedPep& cp = cached_pep_[slot_k];
+            cp.ok = false;
             Ions& e = of_model[static_cast<size_t>(fold[i])];
             const Model& m = models[static_cast<size_t>(fold[i])];
-            Range& r = range[static_cast<size_t>(i - first)];
+            Range& r = range[slot_k];
             r = {e.f.size(), 0};
             if (!peptide_.load(b, i, masses)) continue;
             for_each_ion(peptide_, [&](const Ion& ion) {
                 if (ion.mz < lo || ion.mz > hi) return;
                 e.x.resize(e.x.size() + kContext);
                 describe_ion(peptide_, ion, m.additive, e.x.data() + e.x.size() - kContext);
-                e.f.push_back(m.additive(peptide_, ion));
+                const double fa = m.additive(peptide_, ion);
+                e.f.push_back(fa);
+                if (any_attn) e.f_add.push_back(fa);
                 e.ion.push_back(ion);
             });
             r.n = static_cast<int>(e.f.size() - r.first);
+            if (r.n > 0 && (any_conv || any_attn)) {
+                peptide_spec_tokens(b, i, peptide_, tok_buf_);
+                cp.length = peptide_.length;
+                cp.charge = peptide_.charge;
+                cp.has_phospho = peptide_.phospho[static_cast<size_t>(peptide_.length - 1)] > 0 ? 1 : 0;
+                std::memcpy(cp.tok.data(), tok_buf_.data(), static_cast<size_t>(cp.length));
+                std::memcpy(cp.basic.data(), peptide_.basic.data(), static_cast<size_t>(cp.length + 1) * sizeof(float));
+                cp.ok = true;
+            }
         }
         for (size_t k = 0; k < models.size(); ++k) {
             Ions& e = of_model[k];
             for (size_t a = 0; a < e.f.size(); a += ForestEvaluator::kBlock)
                 models[k].forest.add(e.x.data() + a * kContext, static_cast<int>(std::min<size_t>(ForestEvaluator::kBlock, e.f.size() - a)), e.f.data() + a, scratch_);
         }
-        for (int64_t i = first; i < last; ++i) {
-            const Model& m = models[static_cast<size_t>(fold[i])];
-            const Range& r = range[static_cast<size_t>(i - first)];
-            if (!m.spec_conv.valid || r.n == 0) continue;
-            if (!peptide_.load(b, i, masses)) continue;
-            peptide_spec_tokens(b, i, peptide_, tok_buf_);
-            m.spec_conv.forward_peptide(
-                tok_buf_.data(), peptide_.length, peptide_.charge,
-                peptide_.phospho[static_cast<size_t>(peptide_.length - 1)] > 0 ? 1 : 0,
-                peptide_.basic.data(), conv_scratch_
-            );
-            Ions& e = of_model[static_cast<size_t>(fold[i])];
-            for (int q = 0; q < r.n; ++q) {
-                const Ion& ion = e.ion[r.first + static_cast<size_t>(q)];
-                const int sl = spec_net::ion_slot(ion.type, ion.charge, ion.loss);
-                if (sl >= 0 && ion.bond >= 1 && ion.bond < peptide_.length)
-                    e.f[r.first + static_cast<size_t>(q)] += static_cast<double>(conv_scratch_.bond_out[(ion.bond - 1) * spec_net::kSlots + sl]);
+        if (any_conv) {
+            for (int64_t i = first; i < last; ++i) {
+                const size_t slot_k = static_cast<size_t>(i - first);
+                const CachedPep& cp = cached_pep_[slot_k];
+                const Model& m = models[static_cast<size_t>(fold[i])];
+                const Range& r = range[slot_k];
+                if (!m.spec_conv.valid || r.n == 0 || !cp.ok) continue;
+                m.spec_conv.forward_peptide(cp.tok.data(), cp.length, cp.charge, cp.has_phospho, cp.basic.data(), conv_scratch_);
+                Ions& e = of_model[static_cast<size_t>(fold[i])];
+                for (int q = 0; q < r.n; ++q) {
+                    const Ion& ion = e.ion[r.first + static_cast<size_t>(q)];
+                    const int sl = spec_net::ion_slot(ion.type, ion.charge, ion.loss);
+                    if (sl >= 0 && ion.bond >= 1 && ion.bond < cp.length)
+                        e.f[r.first + static_cast<size_t>(q)] += static_cast<double>(conv_scratch_.bond_out[(ion.bond - 1) * spec_net::kSlots + sl]);
+                }
+            }
+        }
+        if (any_attn) {
+            for (size_t mk = 0; mk < models.size(); ++mk) {
+                const Model& m = models[mk];
+                if (!m.spec_attn.valid || !(m.spec_attn.alpha > 0.0)) continue;
+                Ions& e = of_model[mk];
+                if (!want_log_f) e.prob.assign(e.f.size(), 0.0f);
+                std::array<spec_attn::PepItem, kTogether> items{};
+                std::array<size_t, kTogether> slot_of{};
+                int n_it = 0;
+                for (int64_t i = first; i < last; ++i) {
+                    if (static_cast<size_t>(fold[i]) != mk) continue;
+                    const size_t slot_k = static_cast<size_t>(i - first);
+                    const CachedPep& cp = cached_pep_[slot_k];
+                    if (range[slot_k].n == 0 || !cp.ok) continue;
+                    items[static_cast<size_t>(n_it)] = {cp.tok.data(), cp.basic.data(), cp.length, cp.charge, cp.has_phospho, 0};
+                    slot_of[static_cast<size_t>(n_it)] = slot_k;
+                    ++n_it;
+                }
+                if (n_it == 0) continue;
+                m.spec_attn.forward_batch(items.data(), n_it, attn_scratch_);
+                const float w0_f = static_cast<float>(1.0 - m.spec_attn.alpha), w1_f = static_cast<float>(m.spec_attn.alpha);
+                for (int p = 0; p < n_it; ++p) {
+                    const size_t slot_k = slot_of[static_cast<size_t>(p)];
+                    const Range& r = range[slot_k];
+                    const int L_attn = std::min(items[static_cast<size_t>(p)].L_raw, spec_attn::kMaxLen);
+                    const float* bond_logits = attn_scratch_.bond_out.data() + items[static_cast<size_t>(p)].bond_off * spec_net::kSlots;
+                    p_conv_f_.resize(static_cast<size_t>(r.n));
+                    p_attn_f_.resize(static_cast<size_t>(r.n));
+                    float top_c = -std::numeric_limits<float>::infinity(), top_a = -std::numeric_limits<float>::infinity();
+                    for (int q = 0; q < r.n; ++q) {
+                        const size_t u = r.first + static_cast<size_t>(q);
+                        const float fc = static_cast<float>(e.f[u]);
+                        float fa = static_cast<float>(e.f_add[u]);
+                        const Ion& ion = e.ion[u];
+                        const int sl = spec_net::ion_slot(ion.type, ion.charge, ion.loss);
+                        if (sl >= 0 && ion.bond >= 1 && ion.bond < L_attn)
+                            fa += bond_logits[(ion.bond - 1) * spec_net::kSlots + sl];
+                        p_conv_f_[static_cast<size_t>(q)] = fc;
+                        p_attn_f_[static_cast<size_t>(q)] = fa;
+                        if (fc > top_c) top_c = fc;
+                        if (fa > top_a) top_a = fa;
+                    }
+                    if (!std::isfinite(top_c)) top_c = 0.0f;
+                    if (!std::isfinite(top_a)) top_a = 0.0f;
+                    float sc_sum = 0.0f, sa_sum = 0.0f;
+                    for (int q = 0; q < r.n; ++q) {
+                        const size_t uq = static_cast<size_t>(q);
+                        p_conv_f_[uq] = spec_attn::fast_exp_neg(p_conv_f_[uq] - top_c);
+                        p_attn_f_[uq] = spec_attn::fast_exp_neg(p_attn_f_[uq] - top_a);
+                        sc_sum += p_conv_f_[uq];
+                        sa_sum += p_attn_f_[uq];
+                    }
+                    const float inv_c = 1.0f / std::max(1e-30f, sc_sum), inv_a = 1.0f / std::max(1e-30f, sa_sum);
+                    if (want_log_f) {
+                        for (int q = 0; q < r.n; ++q) {
+                            const size_t uq = static_cast<size_t>(q);
+                            const double pb = static_cast<double>(w0_f * (p_conv_f_[uq] * inv_c) + w1_f * (p_attn_f_[uq] * inv_a));
+                            e.f[r.first + uq] = std::log(std::max(1e-30, pb));
+                        }
+                    } else {
+                        for (int q = 0; q < r.n; ++q) {
+                            const size_t uq = static_cast<size_t>(q);
+                            e.prob[r.first + uq] = w0_f * (p_conv_f_[uq] * inv_c) + w1_f * (p_attn_f_[uq] * inv_a);
+                        }
+                    }
+                }
             }
         }
     }
@@ -703,6 +846,8 @@ private:
     ForestEvaluator::Scratch scratch_;
     std::vector<uint8_t> tok_buf_;
     spec_net::Scratch conv_scratch_;
+    spec_attn::Scratch attn_scratch_;
+    std::vector<float> p_conv_f_, p_attn_f_;
 };
 
 // Agreement of one match with its predicted spectrum. Nine measures: spectral angle over all ions, over the ten
@@ -806,25 +951,39 @@ inline void predict_strongest(const MatchBatch& b, const std::vector<Model>& mod
 #endif
         for (int64_t g = 0; g < n_groups; ++g) {
             const int64_t first = g * IonBatch::kTogether, last = std::min(b.n, first + IonBatch::kTogether);
-            ions.predict(b, first, last, models, fold, masses, lo, hi);
+            ions.predict(b, first, last, models, fold, masses, lo, hi, false);
             for (int64_t i = first; i < last; ++i) {
                 float* s = share + i * top;
                 int32_t* c = code + i * top;
                 std::fill(s, s + top, 0.0f); std::fill(c, c + top, 0);
                 const IonBatch::Range& r = ions.range[static_cast<size_t>(i - first)];
                 const IonBatch::Ions& e = ions.of_model[static_cast<size_t>(fold[i])];
-                const double* f = e.f.data() + r.first;
                 const Ion* ion = e.ion.data() + r.first;
-                double highest = -std::numeric_limits<double>::infinity(), sum = 0.0;
                 order.clear();
-                for (int k = 0; k < r.n; ++k) if (ion[k].loss == 0) { order.push_back(k); highest = std::max(highest, f[k]); }
-                for (int k : order) sum += std::exp(f[k] - highest);
-                const int keep = std::min(top, static_cast<int>(order.size()));
-                std::partial_sort(order.begin(), order.begin() + keep, order.end(), [&](int u, int v) { return f[u] != f[v] ? f[u] > f[v] : u < v; });
-                for (int k = 0; k < keep; ++k) {
-                    const int u = order[static_cast<size_t>(k)];
-                    s[k] = static_cast<float>(std::exp(f[u] - highest) / sum);
-                    c[k] = ion_code(ion[u]);
+                if (!e.prob.empty()) {
+                    const float* pr = e.prob.data() + r.first;
+                    double sum = 0.0;
+                    for (int k = 0; k < r.n; ++k) if (ion[k].loss == 0) { order.push_back(k); sum += static_cast<double>(pr[k]); }
+                    const int keep = std::min(top, static_cast<int>(order.size()));
+                    std::partial_sort(order.begin(), order.begin() + keep, order.end(), [&](int u, int v) { return pr[u] != pr[v] ? pr[u] > pr[v] : u < v; });
+                    const double inv_s = 1.0 / std::max(1e-30, sum);
+                    for (int k = 0; k < keep; ++k) {
+                        const int u = order[static_cast<size_t>(k)];
+                        s[k] = static_cast<float>(static_cast<double>(pr[u]) * inv_s);
+                        c[k] = ion_code(ion[u]);
+                    }
+                } else {
+                    const double* f = e.f.data() + r.first;
+                    double highest = -std::numeric_limits<double>::infinity(), sum = 0.0;
+                    for (int k = 0; k < r.n; ++k) if (ion[k].loss == 0) { order.push_back(k); highest = std::max(highest, f[k]); }
+                    for (int k : order) sum += std::exp(f[k] - highest);
+                    const int keep = std::min(top, static_cast<int>(order.size()));
+                    std::partial_sort(order.begin(), order.begin() + keep, order.end(), [&](int u, int v) { return f[u] != f[v] ? f[u] > f[v] : u < v; });
+                    for (int k = 0; k < keep; ++k) {
+                        const int u = order[static_cast<size_t>(k)];
+                        s[k] = static_cast<float>(std::exp(f[u] - highest) / sum);
+                        c[k] = ion_code(ion[u]);
+                    }
                 }
             }
         }

@@ -66,11 +66,23 @@ class MobilityModel:
         """Logarithm of mobility times charge before anything is learned, for the surface law up to a constant."""
         return np.log(self.known[pair] * self.charge[pair]) if stated else 2.0 / 3.0 * self.log_mass[pair]
 
-    def _columns(self, pair: np.ndarray, stated: bool) -> np.ndarray:
+    def _columns(self, pair: np.ndarray, stated: bool, bounds: np.ndarray | None = None) -> np.ndarray:
         kind = np.equal.outer(self.kind[pair], np.arange(4)).astype(np.float64)
         if stated:
-            x = self._start(pair, True)[:, None]
-            return np.hstack([kind, kind * x, kind * x ** 2, kind * x ** 3])
+            x = self._start(pair, True)
+            if bounds is None:
+                xc = x[:, None]
+                return np.hstack([kind, kind * xc, kind * xc ** 2, kind * xc ** 3])
+            # Exact C^1 natural-boundary tangent continuation outside per-charge training anchor range [lo, hi]:
+            # f(x) = f(edge) + f'(edge) * (x - edge) so cubic x^3 never explodes on extrapolated entries!
+            lo = bounds[self.kind[pair], 0]
+            hi = bounds[self.kind[pair], 1]
+            xe = np.clip(x, lo, hi)
+            dx = x - xe
+            x1 = (xe + dx)[:, None]
+            x2 = (xe ** 2 + 2.0 * xe * dx)[:, None]
+            x3 = (xe ** 3 + 3.0 * (xe ** 2) * dx)[:, None]
+            return np.hstack([kind, kind * x1, kind * x2, kind * x3])
         x, length = self.log_mass[pair][:, None], np.maximum(1, self.length[pair])[:, None].astype(np.float64)
         share = self.count[pair] / length
         return np.hstack([kind, kind * x, kind * x ** 2, share, share * (self.kind[pair] >= 2)[:, None], length, 1.0 / length])
@@ -88,37 +100,54 @@ class MobilityModel:
             if int(use.sum()) < _FEW:
                 continue
             p, y = pair[use], np.log(mobility[use] * self.charge[pair[use]]) - self._start(pair[use], stated)
-            x, off, fold = self._columns(p, stated), np.full(p.size, np.nan), self.fold[p]
-            models: list[tuple[np.ndarray, np.ndarray, float, np.ndarray] | None] = []
+            fold = self.fold[p]
+            off = np.full(p.size, np.nan)
+            models: list[tuple[np.ndarray, np.ndarray, float, np.ndarray, np.ndarray | None] | None] = []
             for f in range(_FOLDS):
                 tr = fold != f
                 if not tr.any():
                     models.append(None)
                     continue
-                mean, width, level, slope = _least_squares(x[tr], y[tr])
-                models.append((mean, width, level, slope))
+                bnds = None
+                if stated:
+                    xs_tr = self._start(p[tr], True)
+                    g_lo, g_hi = float(np.min(xs_tr)), float(np.max(xs_tr))
+                    bnds = np.tile(np.array([[g_lo, g_hi]], dtype=np.float64), (4, 1))
+                    for k in range(4):
+                        mk = self.kind[p[tr]] == k
+                        if int(mk.sum()) >= 2:
+                            bnds[k, 0], bnds[k, 1] = float(np.min(xs_tr[mk])), float(np.max(xs_tr[mk]))
+                x_tr = self._columns(p[tr], stated, bnds)
+                mean, width, level, slope = _least_squares(x_tr, y[tr])
+                models.append((mean, width, level, slope, bnds))
                 va = ~tr
                 if va.any():
                     held = p[va]
-                    off[va] = mobility[use][va] - np.exp(self._start(held, stated) + level + (x[va] - mean) / width @ slope) / self.charge[held]
+                    x_va = self._columns(held, stated, bnds)
+                    off[va] = mobility[use][va] - np.exp(self._start(held, stated) + level + (x_va - mean) / width @ slope) / self.charge[held]
             fin = np.isfinite(off)
             if not fin.any():
                 continue
-            sigma = np.full(4, max(1e-4, robust_mad(off[fin])))
+            sig_g = max(1e-4, robust_mad(off[fin]))
+            sigma = np.full(4, sig_g)
+            # Smooth Empirical-Bayes variance shrinkage by per-charge degrees of freedom (nu0 = 5, zero hard n < 50 cliff!).
             for k in range(4):
                 own = off[fin & (self.kind[p] == k)]
-                if own.size >= _FEW:
-                    sigma[k] = max(1e-4, 1.4826 * float(np.median(np.abs(own))))
+                nk = int(own.size)
+                if nk >= 5:
+                    sig_k = max(1e-4, 1.4826 * float(np.median(np.abs(own))))
+                    sigma[k] = float(np.sqrt((5.0 * sig_g * sig_g + nk * sig_k * sig_k) / (5.0 + nk)))
             rows = np.flatnonzero(there) if stated else np.arange(self.at.size)
             for part in np.array_split(rows, max(1, rows.size // 100_000)):
-                block = self._columns(part, stated)
                 for f, mdl in enumerate(models):
                     if mdl is None:
                         continue
-                    mean, width, level, slope = mdl
+                    mean, width, level, slope, bnds = mdl
                     mine = self.fold[part] == f
                     if mine.any():
-                        self.at[part[mine]] = np.exp(self._start(part[mine], stated) + level + (block[mine] - mean) / width @ slope) / self.charge[part[mine]]
+                        pm = part[mine]
+                        block = self._columns(pm, stated, bnds)
+                        self.at[pm] = np.exp(self._start(pm, stated) + level + (block - mean) / width @ slope) / self.charge[pm]
                 self.sigma[part] = sigma[self.kind[part]]
 
     def share_seen(self, spectra: list[np.ndarray]) -> float:

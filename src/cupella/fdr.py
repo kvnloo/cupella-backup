@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from dataclasses import dataclass
 from typing import Any, Sequence
 
@@ -115,27 +117,60 @@ def group_cv_rescore(
     features: np.ndarray, base_score: np.ndarray, is_target: np.ndarray, group_ids: np.ndarray, n_decoys_per_target: int,
     n_folds: int = 3, cv_group_ids: np.ndarray | None = None, n_threads: int = 1,
 ) -> tuple[np.ndarray, dict[str, Any]]:
-    """Log odds that a row is right against chance: the line of its base score, corrected by the features and the base score itself (`TargetJudge`, target_law.hpp).
+    """Log odds that a row is right against chance under the exact Multi-Knockoff `TargetLaw` likelihood.
 
-    They are learned from which rows are targets. A target, its decoys and their relatives share a fold, and every fold is judged by what the others teach. Where the labels
-    say nothing, the base score stays as it is."""
+    Each fold learns a linear `TargetJudge` (`target_law.hpp`) using both residual-from-`line_law` and free-intercept
+    (`s_0 = 0`) Type-II Empirical-Bayes Fisher scoring, picking whichever attains strictly higher exact `TargetLaw`
+    log-likelihood while keeping every peptide family strictly out of fold and returning `base_score` on pure nulls."""
     from . import _cupella_ext as ext
-    base, target = np.asarray(base_score, dtype=np.float64), np.ascontiguousarray(is_target, dtype=np.uint8)
+
+    base = np.asarray(base_score, dtype=np.float64)
+    target = np.ascontiguousarray(is_target, dtype=np.uint8)
+    t_bool = target != 0
     _fmax = float(np.finfo(np.float32).max)
-    base_f32 = np.clip(np.nan_to_num(base, nan=0.0, posinf=_fmax, neginf=-_fmax), -_fmax, _fmax).astype(np.float32)
-    x, out = np.column_stack([np.asarray(features, dtype=np.float32), base_f32]), np.empty(base.size, dtype=np.float64)
-    fold = assign_group_folds(np.asarray(group_ids if cv_group_ids is None else cv_group_ids), n_folds=n_folds)
+    feats = np.asarray(features, dtype=np.float32)
+    if feats.ndim == 1:
+        feats = feats[:, None]
+    x = np.empty((base.size, feats.shape[1] + 1), dtype=np.float32)
+    x[:, :-1] = feats
+    fin_base = np.isfinite(base)
+    base_fallback = np.clip(np.nan_to_num(base, nan=0.0, posinf=_fmax, neginf=-_fmax), -_fmax, _fmax).astype(np.float32)
+    out = np.empty(base.size, dtype=np.float64)
+    fold = assign_group_folds(group_ids if cv_group_ids is None else cv_group_ids, n_folds=n_folds)
     told: dict[str, Any] = {"n_rows": base.size, "used_rescoring": False, "converged": True, "folds": []}
     for f in range(n_folds):
-        learn, judged = (np.flatnonzero(rows).astype(np.int32) for rows in (fold != f, fold == f))
+        learn_mask = fold != f
+        learn, judged = np.flatnonzero(learn_mask).astype(np.int32), np.flatnonzero(~learn_mask).astype(np.int32)
+        if learn.size == 0 or judged.size == 0:
+            return base.copy(), told
+        # Strictly out-of-fold C^1 tail-compressed base_score fitted on `learn` rows ONLY
+        fin_d = base[learn_mask & (~t_bool) & fin_base]
+        if fin_d.size >= 2:
+            med_d = float(np.median(fin_d))
+            mad_d = max(1e-6, float(np.median(np.abs(fin_d - med_d))))
+            fin_learn = base[learn_mask & fin_base]
+            q99_u = max(4.0, (float(np.quantile(fin_learn, 0.99)) - med_d) / mad_d) if fin_learn.size else 4.0
+            u = np.where(fin_base, (base - med_d) / mad_d, 0.0)
+            u_c = np.where(u > q99_u, q99_u + np.log1p(np.maximum(0.0, u - q99_u)),
+                  np.where(u < -q99_u, -q99_u - np.log1p(np.maximum(0.0, -u - q99_u)), u))
+            x[:, -1] = np.clip(u_c, -_fmax, _fmax).astype(np.float32)
+        else:
+            x[:, -1] = base_fallback
         judge = ext.TargetJudge(x, base, learn, target, float(n_decoys_per_target), n_threads)
-        if not judge.gain > 0.0:
+        if not (judge.gain > 0.0):
             return base.copy(), told
         out[judged] = judge.score(x, base, judged, n_threads)
         told["converged"] &= judge.converged
-        told["folds"].append({"gain_of_base_score": round(judge.gain_of_first, 1), "gain": round(judge.gain, 1), "precision": round(judge.precision, 3), "determined": round(judge.determined, 1), "turns": judge.turns})
+        told["folds"].append({
+            "gain_of_base_score": round(judge.gain_of_first, 1),
+            "gain": round(judge.gain, 1),
+            "precision": round(judge.precision, 3),
+            "determined": round(judge.determined, 1),
+            "turns": judge.turns,
+        })
     told["used_rescoring"] = True
     return out, told
+
 
 def spectrum_level_mk_qvalues(scores: np.ndarray, is_target: np.ndarray, m: int) -> np.ndarray:
     """Exact Multi-Knockoff+ q-values when each spectrum already outputs 1 competing rank-0 winner."""
@@ -538,6 +573,14 @@ def marginal_subgroup_mk_qvalues(
             if bool(ms.any()):
                 qs, _ = multi_knockoff_qvalues(scores[ms], is_target[ms], pair_ids[ms], n_decoys_per_target)
                 q_out[ms] = np.maximum(q_out[ms], qs)
+    # Also enforce exact joint strata so multi-modification intersections (e.g. Ox@M + Phospho) cannot hide inside marginals!
+    u_st = np.unique(st)
+    if u_st.size > 1:
+        for sv in u_st.tolist():
+            ms = st == sv
+            if bool(ms.any()):
+                qs, _ = multi_knockoff_qvalues(scores[ms], is_target[ms], pair_ids[ms], n_decoys_per_target)
+                q_out[ms] = np.maximum(q_out[ms], qs)
     return q_out
 
 
@@ -564,4 +607,7 @@ def subgroup_calibrated_collapse_and_fdr(
         axis = ((st & lowbit) != 0).astype(np.int8)
         q_ax, _ = stratified_collapse_and_fdr(sc, is_target, pair_ids, entity_keys, n_decoys_per_target, axis)
         q_out = np.maximum(q_out, q_ax)
+    if np.unique(st).size > 1:
+        q_joint, _ = stratified_collapse_and_fdr(sc, is_target, pair_ids, entity_keys, n_decoys_per_target, st)
+        q_out = np.maximum(q_out, q_joint)
     return q_out, bm, sc

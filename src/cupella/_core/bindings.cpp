@@ -1965,6 +1965,14 @@ PYBIND11_MODULE(_cupella_ext, m) {
         .def(py::init([](double ppm, double da, double shift_ppm, double shift_da) { return FragmentTolerance{ppm, da, shift_ppm, shift_da}; }),
              py::arg("ppm"), py::arg("da"), py::arg("shift_ppm"), py::arg("shift_da"));
     py::class_<MatchTable>(m, "MatchTable")
+        .def(py::init([](ArrC<int32_t> spec_idx, const std::vector<std::string>& sequences, ArrC<int32_t> charge,
+                         py::array_t<int16_t, py::array::c_style | py::array::forcecast> mod_pos,
+                         py::array_t<double, py::array::c_style | py::array::forcecast> mod_mass,
+                         std::optional<py::array_t<double, py::array::c_style | py::array::forcecast>> mod_move) {
+            std::vector<int32_t> sp(spec_idx.data(), spec_idx.data() + spec_idx.size());
+            std::vector<int32_t> ch(charge.data(), charge.data() + charge.size());
+            return MatchTable(sp, sequences, ch, mod_pos, mod_mass, mod_move);
+        }), py::arg("spec_idx"), py::arg("sequences"), py::arg("charge"), py::arg("mod_pos"), py::arg("mod_mass"), py::arg("mod_move").none(true) = py::none())
         .def(py::init<const std::vector<int32_t>&, const std::vector<std::string>&, const std::vector<int32_t>&,
                       py::array_t<int16_t, py::array::c_style | py::array::forcecast>, py::array_t<double, py::array::c_style | py::array::forcecast>,
                       std::optional<py::array_t<double, py::array::c_style | py::array::forcecast>>>(),
@@ -2166,17 +2174,25 @@ PYBIND11_MODULE(_cupella_ext, m) {
                 #pragma omp parallel num_threads(std::max(1, n_threads))
 #endif
                 {
-                    relatives::Weigher w(s.masses, exchanges);
+                    auto w = std::make_unique<relatives::Weigher>(s.masses, exchanges);
+                    auto tile_batch = std::make_unique<spectrum_model::IonBatch>();
+                    constexpr int64_t kRelTile = spectrum_model::IonBatch::kTogether;
+                    const int64_t n_tiles = (b.n + kRelTile - 1) / kRelTile;
 #ifdef _OPENMP
-                    #pragma omp for schedule(dynamic, 32)
+                    #pragma omp for schedule(dynamic, 1)
 #endif
-                    for (int64_t i = 0; i < b.n; ++i) {
-                        relatives::Weights r;
-                        const int64_t other = pc[i] != 0 ? another[static_cast<size_t>(i)] : -1;
-                        if (w.load(run, b, i, s.folds, pf, unmixed ? unmixed->claimed.data() : nullptr, s.tol, s.mz_lo, s.mz_hi)) r = w.weigh(pm[i], c, errors, other < 0 ? nullptr : b.residues + b.offset[other]);
-                        if (other < 0) r.other = {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN()};
-                        const std::array<double, 9> row{static_cast<double>(r.amides), r.acid[0], r.acid[1], r.relative[0], r.relative[1], r.other[0], r.other[1], r.admitted[0], r.admitted[1]};
-                        for (size_t k = 0; k < row.size(); ++k) o[9 * i + static_cast<int64_t>(k)] = static_cast<float>(row[k]);
+                    for (int64_t t_i = 0; t_i < n_tiles; ++t_i) {
+                        const int64_t c0 = t_i * kRelTile, c1 = std::min(b.n, c0 + kRelTile);
+                        tile_batch->predict(b, c0, c1, s.folds, pf, s.masses, s.mz_lo, s.mz_hi);
+                        for (int64_t i = c0; i < c1; ++i) {
+                            relatives::Weights r;
+                            const int64_t other = pc[i] != 0 ? another[static_cast<size_t>(i)] : -1;
+                            if (w->load_from_batch(run, b, i, *tile_batch, static_cast<size_t>(i - c0), pf, unmixed ? unmixed->claimed.data() : nullptr, s.tol))
+                                r = w->weigh(pm[i], c, errors, other < 0 ? nullptr : b.residues + b.offset[other]);
+                            if (other < 0) r.other = {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN()};
+                            const std::array<double, 9> row{static_cast<double>(r.amides), r.acid[0], r.acid[1], r.relative[0], r.relative[1], r.other[0], r.other[1], r.admitted[0], r.admitted[1]};
+                            for (size_t k = 0; k < row.size(); ++k) o[9 * i + static_cast<int64_t>(k)] = static_cast<float>(row[k]);
+                        }
                     }
                 }
             }
@@ -2190,10 +2206,14 @@ PYBIND11_MODULE(_cupella_ext, m) {
                 d["deviance_start"] = m.report.deviance_start; d["deviance_end"] = m.report.deviance_end; d["dispersion"] = m.dispersion;
                 d["conv_valid"] = m.spec_conv.valid; d["conv_epochs"] = m.spec_conv.epochs_trained;
                 d["conv_angle_tree"] = m.spec_conv.angle_tree; d["conv_angle_end"] = m.spec_conv.angle_end;
+                d["attn_valid"] = m.spec_attn.valid; d["attn_alpha"] = m.spec_attn.alpha; d["attn_epochs"] = m.spec_attn.epochs_trained;
+                d["attn_angle_start"] = m.spec_attn.angle_start; d["attn_angle_end"] = m.spec_attn.angle_end; d["blend_angle_end"] = m.spec_attn.blend_angle_end;
                 out.append(d);
             }
             return out;
         });
+
+    m.def("spec_attn_grad_fd_error", &spec_attn::max_grad_fd_error);
 
     // One model per fold, trained on the `train` matches outside that fold; `held` marks the families that choose the number of trees.
     m.def("take_spectra", [](const SpectraRun& run, const std::vector<int32_t>& which) {
@@ -2431,7 +2451,7 @@ PYBIND11_MODULE(_cupella_ext, m) {
 
     m.def("fit_spectrum_models", [](const SpectraRun& run, const MatchTable& matches, py::array_t<uint8_t, py::array::c_style | py::array::forcecast> train,
                                     py::array_t<uint8_t, py::array::c_style | py::array::forcecast> held, py::array_t<int32_t, py::array::c_style | py::array::forcecast> fold,
-                                    int n_folds, const ResidueMasses& masses, const FragmentTolerance& tol, int n_threads, bool open_sites) {
+                                    int n_folds, const ResidueMasses& masses, const FragmentTolerance& tol, int n_threads, bool open_sites, bool use_attention) {
         MatchBatch b = matches.view(run);
         b.open_sites = open_sites;
         if (train.size() != b.n || held.size() != b.n || fold.size() != b.n || n_folds < 2) throw std::invalid_argument("fit_spectrum_models: column lengths differ or fewer than two folds");
@@ -2447,13 +2467,23 @@ PYBIND11_MODULE(_cupella_ext, m) {
         std::tie(s.mz_lo, s.mz_hi) = spectrum_model::matched_mz_range(run, b, all, masses, tol, n_threads);
         BoostOptions trees;
         trees.cap = 100;            // a start for the network, which learns the rest better and faster
+        std::vector<spectrum_model::PendingAttnFit> pending(static_cast<size_t>(use_attention ? n_folds : 0));
         for (int k = 0; k < n_folds; ++k) {
             std::vector<int32_t> fit, check;
             for (int32_t i : all) if (f[i] != k) (stop[i] != 0 ? check : fit).push_back(i);
-            s.folds.push_back(spectrum_model::fit(run, b, fit, check, masses, tol, s.mz_lo, s.mz_hi, trees, n_threads));
+            s.folds.push_back(spectrum_model::fit(
+                run, b, fit, check, masses, tol, s.mz_lo, s.mz_hi, trees, n_threads, use_attention,
+                use_attention ? &pending[static_cast<size_t>(k)] : nullptr));
+        }
+        if (use_attention) {
+            const int eff_t = std::max(1, n_threads);
+            for (int k = 0; k < n_folds; ++k) {
+                auto& pk = pending[static_cast<size_t>(k)];
+                if (pk.ready) s.folds[static_cast<size_t>(k)].spec_attn = spec_attn::fit_spec_attn(pk.ds_tr, pk.ds_va, pk.p_ref_val, eff_t);
+            }
         }
         return s;
-    }, py::arg("run"), py::arg("matches"), py::arg("train"), py::arg("held"), py::arg("fold"), py::arg("n_folds"), py::arg("masses"), py::arg("tol"), py::arg("n_threads") = 0, py::arg("open_sites") = false);
+    }, py::arg("run"), py::arg("matches"), py::arg("train"), py::arg("held"), py::arg("fold"), py::arg("n_folds"), py::arg("masses"), py::arg("tol"), py::arg("n_threads") = 0, py::arg("open_sites") = false, py::arg("use_attention") = false);
 
     py::class_<SearchSettings>(m, "SearchSettings")
         .def(py::init(&search_settings),

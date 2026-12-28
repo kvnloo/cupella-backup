@@ -11,7 +11,7 @@ from cupella import engine, library
 
 
 def test_version_and_search_signature() -> None:
-    assert cupella.__version__ == "0.15.0"
+    assert cupella.__version__ == "0.16.0"
     params = list(inspect.signature(cupella.search).parameters.keys())
     assert len(params) == 11, f"Expected 11-arg cupella.search API, got {params}"
 

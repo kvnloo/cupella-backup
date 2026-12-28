@@ -128,6 +128,8 @@ struct Match {
         const auto counts = [&](size_t h) { return !any_possible || where.possible[h] != 0; };
         shared_bonds(length, n, counts);
         double most = 0.0, best_cosine = -1.0;
+        std::vector<uint64_t> frag_keys;
+        std::vector<uint8_t> frag_counts_h;
         for (size_t from = 0; from < n; from += static_cast<size_t>(spectrum_model::IonBatch::kTogether)) {
             const size_t to = std::min(n, from + static_cast<size_t>(spectrum_model::IonBatch::kTogether));
             batch(b, i, seq, length, from, to);
@@ -139,11 +141,15 @@ struct Match {
                 double top = -std::numeric_limits<double>::infinity(), sum = 0.0, total = 0.0, dot = 0.0;
                 for (int q = 0; q < r.n; ++q) top = std::max(top, e.f[r.first + static_cast<size_t>(q)]);
                 for (int q = 0; q < r.n; ++q) sum += std::exp(e.f[r.first + static_cast<size_t>(q)] - top);
+                const uint8_t ch_ok = counts(h) ? 1 : 0;
+                const int16_t* ph_at = where.at.data() + h * static_cast<size_t>(where.k);
+                const double log_denom = (std::isfinite(top) && sum > 0.0) ? (top + std::log(sum)) : std::numeric_limits<double>::infinity();
                 for (int q = 0; q < r.n; ++q) {
                     const spectrum_model::Ion& ion = e.ion[r.first + static_cast<size_t>(q)];
-                    if (peaks_.n == 0 || ion.mz < peaks_.mz[0] - 0.5 || ion.mz > peaks_.mz[peaks_.n - 1] + 0.5) continue;
+                    if (peaks_.n == 0 || !std::isfinite(ion.mz) || ion.mz < peaks_.mz[0] - 0.5 || ion.mz > peaks_.mz[peaks_.n - 1] + 0.5) continue;
                     Fragment f;
-                    f.expected = e.f[r.first + static_cast<size_t>(q)] - top - std::log(sum);
+                    const double raw_f = e.f[r.first + static_cast<size_t>(q)];
+                    f.expected = (std::isfinite(raw_f) && std::isfinite(log_denom)) ? (raw_f - log_denom) : -std::numeric_limits<double>::infinity();
                     f.lost = ion.loss != 0;
                     const size_t at = static_cast<size_t>(ion.type * length + ion.bond);
                     f.shared = same_count_[at] != 0 && (!f.lost || always_labile_[at] != 0);
@@ -151,12 +157,58 @@ struct Match {
                     total += y;
                     dot += std::sqrt(std::exp(f.expected) * y);
                     fragment.push_back(f);
+                    int left_phos = 0;
+                    for (int j = 0; j < where.k; ++j) left_phos += ph_at[j] < ion.bond ? 1 : 0;
+                    const uint64_t phos_on_frag = static_cast<uint64_t>((ion.type == 0) ? left_phos : (where.k - left_phos));
+                    const uint64_t slot_id = static_cast<uint64_t>(((ion.type * 4 + ion.charge) * 2 + ion.loss) * (length + 1) + ion.bond);
+                    frag_keys.push_back((slot_id << 16) | (phos_on_frag & 0xFFFFULL));
+                    frag_counts_h.push_back(ch_ok);
                 }
                 first.push_back(fragment.size());
-                if (!counts(h)) continue;
+                if (!ch_ok) continue;
                 most = std::max(most, total);
                 const double cosine = total > 0.0 ? dot / std::sqrt(total) : 0.0;
                 if (cosine > best_cosine) { best_cosine = cosine; best = h; }
+            }
+        }
+        // Physical gauge invariance: identical chemical fragment ions (same bond, series, charge, loss, and m/z)
+        // receive identical expected log-share across all placements producing that exact ion.
+        if (!fragment.empty()) {
+            std::vector<size_t> ord(fragment.size());
+            std::iota(ord.begin(), ord.end(), 0);
+            std::stable_sort(ord.begin(), ord.end(), [&](size_t a, size_t b_i) { return frag_keys[a] < frag_keys[b_i]; });
+            for (size_t a = 0; a < ord.size();) {
+                size_t b_i = a + 1;
+                while (b_i < ord.size() && frag_keys[ord[b_i]] == frag_keys[ord[a]]) ++b_i;
+                if (b_i - a > 1) {
+                    bool any_c = false;
+                    for (size_t u = a; u < b_i; ++u) if (frag_counts_h[ord[u]]) any_c = true;
+                    double mx = -std::numeric_limits<double>::infinity();
+                    for (size_t u = a; u < b_i; ++u)
+                        if (!any_c || frag_counts_h[ord[u]]) mx = std::max(mx, fragment[ord[u]].expected);
+                    double avg_exp = mx;
+                    if (std::isfinite(mx)) {
+                        double acc = 0.0;
+                        int cnt = 0;
+                        for (size_t u = a; u < b_i; ++u) {
+                            if (!any_c || frag_counts_h[ord[u]]) {
+                                acc += std::exp(fragment[ord[u]].expected - mx);
+                                ++cnt;
+                            }
+                        }
+                        if (cnt > 0 && acc > 0.0) avg_exp = mx + std::log(acc / static_cast<double>(cnt));
+                    }
+                    const Fragment& ref = fragment[ord[a]];
+                    for (size_t u = a; u < b_i; ++u) {
+                        Fragment& fu = fragment[ord[u]];
+                        fu.expected = avg_exp;
+                        fu.seen = ref.seen;
+                        fu.height = ref.height;
+                        fu.error = ref.error;
+                        fu.chance = ref.chance;
+                    }
+                }
+                a = b_i;
             }
         }
         level = most > 0.0 ? std::log(most) - typical_ : 0.0;

@@ -345,32 +345,29 @@ def picked_protein_group_fdr(
         razor_ops = [op for op in pset if pep_to_group.get(op) == gid]
         if not razor_ops:
             continue
-        eval_ops = [op for op in razor_ops if op in sup_set]
-        if not eval_ops:
-            eval_ops = razor_ops
+        eval_ops = razor_ops
         k_eval = len(eval_ops)
         k_razor = len(razor_ops)
         for dr in range(n_decoys_per_target + 1):
             n_obs = 0
             s_max = -np.inf
-            bfs = []
+            ll = gl_log_w.copy()
+            absent_w = 0.0
             for op in eval_ops:
+                wp = float(op_w_arr[op]) ** 2
                 v = best_pep.get((op, dr))
                 if v is not None:
                     n_obs += 1
                     if v > s_max:
                         s_max = v
-                    if use_bayes_llr:
-                        bfs.append(bf_map[(op, dr)])
+                    if use_bayes_llr and wp > 0.0:
+                        ll = ll + wp * np.log((1.0 - gl_nodes) + gl_nodes * bf_map[(op, dr)])
+                else:
+                    absent_w += wp
             if n_obs == 0:
                 continue
             if use_bayes_llr:
-                bfs_a = np.asarray(bfs, dtype=np.float64)
-                n_unobs = k_eval - n_obs
-                ll = gl_log_w + float(n_unobs) * gl_log_1mt + np.sum(
-                    np.log((1.0 - gl_nodes[:, None]) + gl_nodes[:, None] * bfs_a[None, :]),
-                    axis=1,
-                )
+                ll = ll + absent_w * gl_log_1mt
                 m_ll = float(np.max(ll))
                 # Log-Bayes-factor (exact e-value log-evidence); tiny monotone s_max tie-breaker
                 pscore = m_ll + float(np.log(np.sum(np.exp(ll - m_ll)))) + 1e-7 * s_max
